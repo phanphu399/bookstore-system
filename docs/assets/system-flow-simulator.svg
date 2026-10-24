@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 440" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradients -->
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Card Gradients -->
+    <linearGradient id="card-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.9" />
+    </linearGradient>
+
+    <!-- Glow Filters -->
+    <filter id="glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glow-indigo" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glow-emerald" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <style>
+      .text-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; font-weight: 700; fill: #f8fafc; }
+      .text-sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #94a3b8; }
+      .text-badge { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace; font-size: 9px; font-weight: 600; }
+      .path-stream { fill: none; stroke: #334155; stroke-width: 2; stroke-dasharray: 6 6; }
+      
+      @keyframes dashAnim {
+        to { stroke-dashoffset: -24; }
+      }
+      .anim-stream {
+        animation: dashAnim 1.2s linear infinite;
+      }
+    </style>
+  </defs>
+
+  <!-- Container Box -->
+  <rect x="2" y="2" width="936" height="436" rx="14" fill="url(#bg-grad)" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Simulator Top Bar -->
+  <rect x="2" y="2" width="936" height="42" rx="14" fill="#0f172a" fill-opacity="0.8" />
+  <circle cx="24" cy="22" r="5" fill="#ef4444" />
+  <circle cx="40" cy="22" r="5" fill="#f59e0b" />
+  <circle cx="56" cy="22" r="5" fill="#10b981" />
+  <text x="76" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#cbd5e1">SmartBook Architecture Execution Simulator (Live Flow at /architecture)</text>
+  <rect x="800" y="12" width="116" height="20" rx="10" fill="#0284c7" fill-opacity="0.2" stroke="#0284c7" stroke-width="1" />
+  <circle cx="814" cy="22" r="3.5" fill="#38bdf8">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="1.5s" repeatCount="indefinite" />
+  </circle>
+  <text x="824" y="25" class="text-badge" fill="#38bdf8">60 FPS RUNNING</text>
+
+  <!-- Static Wire Paths -->
+  <!-- 1. Client to Security -->
+  <path id="wire-client-sec" d="M 180 180 L 250 180" class="path-stream anim-stream" stroke="#38bdf8" />
+  <!-- 2. Security to Advisor -->
+  <path id="wire-sec-adv" d="M 370 160 C 410 160, 420 120, 470 120" class="path-stream anim-stream" stroke="#818cf8" />
+  <!-- 3. Security to Order -->
+  <path id="wire-sec-ord" d="M 370 200 C 410 200, 420 230, 470 230" class="path-stream anim-stream" stroke="#34d399" />
+  <!-- 4. Security to Sync Worker -->
+  <path id="wire-sec-sync" d="M 370 220 C 410 240, 420 340, 470 340" class="path-stream anim-stream" stroke="#f472b6" />
+
+  <!-- 5. Advisor to Qdrant -->
+  <path id="wire-adv-qd" d="M 610 120 C 660 120, 680 200, 720 200" class="path-stream anim-stream" stroke="#2dd4bf" />
+  <!-- 6. Advisor to Postgres -->
+  <path id="wire-adv-pg" d="M 610 100 C 660 100, 680 90, 720 90" class="path-stream anim-stream" stroke="#38bdf8" />
+  <!-- 7. Order to Postgres (FOR UPDATE Lock) -->
+  <path id="wire-ord-pg" d="M 610 230 C 660 230, 670 120, 720 110" class="path-stream anim-stream" stroke="#f59e0b" />
+  <!-- 8. Advisor to LLM -->
+  <path id="wire-adv-llm" d="M 610 140 C 650 160, 660 320, 720 320" class="path-stream anim-stream" stroke="#c084fc" />
+
+  <!-- Dynamic Moving Data Packets -->
+  <!-- Packet 1: HTTPS Request -->
+  <circle r="4.5" fill="#38bdf8" filter="url(#glow-cyan)">
+    <animateMotion dur="2.4s" repeatCount="indefinite">
+      <mpath href="#wire-client-sec" />
+    </animateMotion>
+  </circle>
+
+  <!-- Packet 2: Authenticated AI Query -->
+  <circle r="4.5" fill="#818cf8" filter="url(#glow-indigo)">
+    <animateMotion dur="2.8s" repeatCount="indefinite">
+      <mpath href="#wire-sec-adv" />
+    </animateMotion>
+  </circle>
+
+  <!-- Packet 3: Top-K Vector Retrieval -->
+  <circle r="4.5" fill="#2dd4bf" filter="url(#glow-emerald)">
+    <animateMotion dur="2.2s" repeatCount="indefinite">
+      <mpath href="#wire-adv-qd" />
+    </animateMotion>
+  </circle>
+
+  <!-- Packet 4: Pessimistic Row Lock -->
+  <circle r="4.5" fill="#f59e0b">
+    <animateMotion dur="2.6s" repeatCount="indefinite">
+      <mpath href="#wire-ord-pg" />
+    </animateMotion>
+  </circle>
+
+  <!-- Packet 5: Grounded LLM Reasoning -->
+  <circle r="4.5" fill="#c084fc">
+    <animateMotion dur="3.0s" repeatCount="indefinite">
+      <mpath href="#wire-adv-llm" />
+    </animateMotion>
+  </circle>
+
+  <!-- COMPONENT NODES -->
+
+  <!-- 1. Storefront Client -->
+  <g transform="translate(40, 130)">
+    <rect width="140" height="100" rx="10" fill="url(#card-grad)" stroke="#0284c7" stroke-width="1.5" />
+    <circle cx="20" cy="22" r="4" fill="#38bdf8" />
+    <text x="32" y="26" class="text-title">Storefront</text>
+    <text x="16" y="48" class="text-sub">React 19 SPA + Vite</text>
+    <text x="16" y="66" class="text-sub">Framer Motion UI</text>
+    <rect x="14" y="76" width="90" height="16" rx="4" fill="#0369a1" fill-opacity="0.3" />
+    <text x="18" y="88" class="text-badge" fill="#7dd3fc">HTTPS REST / JWT</text>
+  </g>
+
+  <!-- 2. Security Gateway -->
+  <g transform="translate(240, 130)">
+    <rect width="130" height="100" rx="10" fill="url(#card-grad)" stroke="#6366f1" stroke-width="1.5" />
+    <circle cx="20" cy="22" r="4" fill="#818cf8" />
+    <text x="32" y="26" class="text-title">Gateway</text>
+    <text x="16" y="48" class="text-sub">Spring Security 6</text>
+    <text x="16" y="66" class="text-sub">RateLimiter (20/min)</text>
+    <rect x="14" y="76" width="95" height="16" rx="4" fill="#4338ca" fill-opacity="0.3" />
+    <text x="18" y="88" class="text-badge" fill="#a5b4fc">RFC-7807 Guard</text>
+  </g>
+
+  <!-- 3. Monolith Bounded Contexts -->
+  <!-- Advisor Module -->
+  <g transform="translate(470, 70)">
+    <rect width="140" height="80" rx="10" fill="url(#card-grad)" stroke="#818cf8" stroke-width="1.5" />
+    <text x="16" y="24" class="text-title">AiAdvisor</text>
+    <text x="16" y="44" class="text-sub">Intent Extraction</text>
+    <text x="16" y="60" class="text-sub">Anti-Hallucination</text>
+    <circle cx="122" cy="18" r="4" fill="#818cf8" />
+  </g>
+
+  <!-- Order Module -->
+  <g transform="translate(470, 180)">
+    <rect width="140" height="85" rx="10" fill="url(#card-grad)" stroke="#10b981" stroke-width="1.5" />
+    <text x="16" y="24" class="text-title">Atomic Order</text>
+    <text x="16" y="44" class="text-sub">SELECT FOR UPDATE</text>
+    <text x="16" y="60" class="text-sub">ACID Transaction</text>
+    <rect x="14" y="66" width="105" height="14" rx="3" fill="#065f46" fill-opacity="0.4" />
+    <text x="18" y="77" class="text-badge" fill="#6ee7b7">READ_COMMITTED</text>
+  </g>
+
+  <!-- Vector Sync Worker -->
+  <g transform="translate(470, 295)">
+    <rect width="140" height="80" rx="10" fill="url(#card-grad)" stroke="#f472b6" stroke-width="1.5" />
+    <text x="16" y="24" class="text-title">Sync Worker</text>
+    <text x="16" y="44" class="text-sub">Transactional Outbox</text>
+    <text x="16" y="60" class="text-sub">SKIP LOCKED (10s)</text>
+    <circle cx="122" cy="18" r="4" fill="#f472b6" />
+  </g>
+
+  <!-- 4. Storage & AI Layer -->
+  <!-- PostgreSQL -->
+  <g transform="translate(720, 50)">
+    <rect width="180" height="90" rx="10" fill="url(#card-grad)" stroke="#38bdf8" stroke-width="1.5" />
+    <circle cx="20" cy="22" r="4" fill="#38bdf8" />
+    <text x="32" y="26" class="text-title">PostgreSQL 16 (SSOT)</text>
+    <text x="16" y="48" class="text-sub">Single Source of Truth</text>
+    <text x="16" y="64" class="text-sub">Catalog, Orders, Flyway V1-V17</text>
+    <rect x="14" y="70" width="130" height="15" rx="3" fill="#0369a1" fill-opacity="0.3" />
+    <text x="18" y="81" class="text-badge" fill="#7dd3fc">Pessimistic Row Lock</text>
+  </g>
+
+  <!-- Qdrant -->
+  <g transform="translate(720, 160)">
+    <rect width="180" height="90" rx="10" fill="url(#card-grad)" stroke="#14b8a6" stroke-width="1.5" />
+    <circle cx="20" cy="22" r="4" fill="#14b8a6" />
+    <text x="32" y="26" class="text-title">Qdrant Vector DB</text>
+    <text x="16" y="48" class="text-sub">HNSW Dense Vector Index</text>
+    <text x="16" y="64" class="text-sub">book_embeddings (1536d)</text>
+    <rect x="14" y="70" width="135" height="15" rx="3" fill="#0f766e" fill-opacity="0.3" />
+    <text x="18" y="81" class="text-badge" fill="#5eead4">Cosine Similarity >= 0.75</text>
+  </g>
+
+  <!-- Spring AI Gateway -->
+  <g transform="translate(720, 275)">
+    <rect width="180" height="95" rx="10" fill="url(#card-grad)" stroke="#c084fc" stroke-width="1.5" />
+    <circle cx="20" cy="22" r="4" fill="#c084fc" />
+    <text x="32" y="26" class="text-title">Spring AI Gateway</text>
+    <text x="16" y="48" class="text-sub">gemini-2.5-flash / gpt-4o-mini</text>
+    <text x="16" y="64" class="text-sub">Strict JSON Schema Output</text>
+    <rect x="14" y="72" width="130" height="15" rx="3" fill="#7e22ce" fill-opacity="0.3" />
+    <text x="18" y="83" class="text-badge" fill="#e9d5ff">Zero-Hallucination Bound</text>
+  </g>
+
+  <!-- Bottom Legend / Navigation Link -->
+  <g transform="translate(30, 400)">
+    <text x="10" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#64748b">
+      💡 TIP: Open <tspan fill="#38bdf8" font-weight="600">/architecture</tspan> in your browser to interact with the step-by-step debugger, payload inspector, and bounded context inspector.
+    </text>
+  </g>
+</svg>

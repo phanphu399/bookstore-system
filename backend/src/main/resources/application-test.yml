@@ -1,0 +1,22 @@
+# Profile test: H2 in-memory để chạy `./mvnw test` không cần infra
+# (docs/13-testing-strategy.md §1 — service-layer tests; production DB vẫn PostgreSQL)
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: false
+
+qdrant:
+  init-on-startup: false
+
+ai:
+  llm:
+    provider: fake
+  embedding:
+    provider: fake

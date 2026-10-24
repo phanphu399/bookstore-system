@@ -1,0 +1,40 @@
+# Profile khi backend chạy trong docker (Phase 10 dockerize) — dùng service name làm host hoặc override qua env.
+# Sử dụng: SPRING_PROFILES_ACTIVE=docker
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:postgres}}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:postgres}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:}}
+    hikari:
+      pool-name: bookstore-pool
+      # Pool 7 quá nhỏ: request AI/đặt hàng giữ kết nối hàng giây (gọi embedding/email —
+      # nay email đã async nên nhẹ hơn), scheduler nền chạy song song, audit dùng
+      # REQUIRES_NEW (2 kết nối/đơn). Vượt pool → mọi request chờ 30s rồi lỗi
+      # "Connection is not available". Mặc định 10 (cân bằng với Supabase session pooler
+      # free tier ~15 kết nối — GIỮ ≤15 nếu dùng pooler cổng 5432; transaction pooler
+      # cổng 6543 có thể nâng cao hơn qua DB_MAXIMUM_POOL_SIZE).
+      maximum-pool-size: ${DB_MAXIMUM_POOL_SIZE:10}
+      minimum-idle: ${DB_MINIMUM_IDLE:3}
+      connection-timeout: 30000
+      # Đóng kết nối nhàn rỗi/định kỳ để không giữ slot pooler vô ích và tránh
+      # connection bị phía server cắt ngầm (Supabase/pgbouncer).
+      idle-timeout: 600000          # 10 phút
+      max-lifetime: 1800000         # 30 phút < idle timeout của pooler
+      validation-timeout: 5000
+      # >0 = log cảnh báo khi một kết nối bị giữ quá lâu (nghi leak). Đặt 0 để tắt.
+      leak-detection-threshold: ${DB_LEAK_DETECTION_MS:0}
+      # Giữ kết nối sống giữa các lượt request thưa để proxy/Postgres không cắt
+      # kết nối idle (tiêu chuẩn với Supabase/managed Postgres).
+      keepalive-time: ${DB_KEEPALIVE_TIME_MS:120000}
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:none}
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    validate-on-migrate: ${FLYWAY_VALIDATE:false}
+    baseline-on-migrate: ${FLYWAY_BASELINE:true}
+
+qdrant:
+  host: ${QDRANT_HOST:qdrant}
+  grpc-port: ${QDRANT_GRPC_PORT:6334}

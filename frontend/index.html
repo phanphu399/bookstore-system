@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <!-- Không chặn pinch-zoom: `maximum-scale=1, user-scalable=no` khiến người dùng
+         không phóng được nội dung chữ nhỏ, đặc biệt kỹ ở bảng quản trị trên điện thoại.
+         `viewport-fit=cover` vẫn giữ vùng an toàn cho iPhone có tai notch. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F172A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Novera" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="description" content="Novera — Nền tảng hệ sinh thái sách số và quản trị tri thức hiện đại" />
+    <title>Novera — Knowledge Ecosystem</title>
+    <script>
+      ;(function () {
+        try {
+          var stored = localStorage.theme
+          var dark = stored
+            ? stored === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+          if (dark) document.documentElement.classList.add('dark')
+        } catch (err) {}
+      })()
+    </script>
+    <!-- Google Fonts with full Vietnamese diacritics support (Lora for e-reader editorial typography) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

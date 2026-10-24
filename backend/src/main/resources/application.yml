@@ -1,0 +1,274 @@
+spring:
+  application:
+    name: bookstore
+  config:
+    # Đọc biến AI từ file backend/.env (gitignored, an toàn — không commit key).
+    # Không đặt -> vẫn chạy fake AI không cần key.
+    import: "optional:file:.env[.properties]"
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  # Tắt autoconfig của Spring AI (không cần bean EmbeddingModel tự động).
+  # Phase 5: OpenAiEmbeddingProvider tự dựng OpenAiEmbeddingModel khi AI_EMBEDDING_PROVIDER=openai;
+  # mặc định dùng FakeEmbeddingProvider (deterministic, không cần API key).
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Nạp quan hệ lazy (items, items.book, roles...) theo lô 50 thay vì từng dòng (N+1)
+        # hoặc fetch collection kèm phân trang (HHH90003004 → nạp toàn bộ vào RAM → OOM).
+        default_batch_fetch_size: 50
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 22MB
+  # SMTP (bắt buộc): MAIL_HOST/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD.
+  # Thiếu cấu hình khi chạy (không phải test) → app fail ngay khi khởi động.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          # Mặc định dùng STARTTLS trên cổng 587. Nếu ISP/nền tảng (Render…) chặn cổng đó,
+          # có thể bật SSL tuyến 465: MAIL_PORT=465 MAIL_SSL_ENABLE=true MAIL_STARTTLS_ENABLE=false MAIL_STARTTLS_REQUIRED=false
+          starttls:
+            enable: ${MAIL_STARTTLS_ENABLE:true}
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+          ssl:
+            enable: ${MAIL_SSL_ENABLE:false}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+server:
+  port: ${PORT:8081}
+  shutdown: graceful
+  # Đứng sau proxy (Render/Vercel): dùng X-Forwarded-Proto/Host để OAuth {baseUrl}
+  # và link xác thực email ra đúng HTTPS domain.
+  forward-headers-strategy: framework
+  tomcat:
+    # Giảm thread tối đa (mặc định 200): mỗi thread tốn stack + vùng nhớ đệm, container
+    # Render free 512MB không cần tới 200. 50 vẫn dư cho NFR ≥50 concurrent; request
+    # vượt ngưỡng xếp hàng ở accept-count thay vì chiếm RAM/thread vô hạn.
+    threads:
+      max: ${TOMCAT_MAX_THREADS:50}
+      min-spare: ${TOMCAT_MIN_SPARE:10}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:200}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    connection-timeout: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Chỉ mở health + info cho mặc định. Bật thêm metrics/... qua biến môi trường
+        # khi cần (metrics đã được yêu cầu quyền ADMIN ở SecurityConfig).
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info}
+  endpoint:
+    health:
+      # Không lộ chi tiết (DB, mail, ...) cho khách ẩn danh; chỉ hiện khi đã xác thực.
+      show-details: ${MANAGEMENT_HEALTH_SHOW_DETAILS:when-authorized}
+      probes:
+        enabled: true
+  health:
+    # Health "mail" mặc định của Spring luôn test kết nối SMTP nên báo DOWN giả khi chạy
+    # chế độ MAIL_TRANSPORT=brevo (Render chặn cổng 587/465). Trạng thái kênh gửi email
+    # thật do indicator "mailTransport" (MailTransportHealthIndicator) đảm nhiệm.
+    # Đặt MAIL_HEALTH_SMTP=true nếu quay lại dùng SMTP và muốn bật lại kiểm tra này.
+    mail:
+      enabled: ${MAIL_HEALTH_SMTP:false}
+  info:
+    env:
+      # Không đưa biến môi trường vào /actuator/info (tránh lộ cấu hình nội bộ).
+      enabled: ${MANAGEMENT_INFO_ENV_ENABLED:false}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  pattern:
+    level: "%5p [req=%X{requestId:-}]"
+
+# Toàn bộ cấu hình AI/Qdrant lấy từ env (docs/11, docs/10) — KHÔNG hard-code secret.
+ai:
+  llm:
+    provider: ${AI_LLM_PROVIDER:fake}
+    model: ${AI_LLM_MODEL:gpt-4o-mini}
+    temperature: ${AI_LLM_TEMPERATURE:0.2}
+    timeout-ms: ${AI_LLM_TIMEOUT_MS:45000}
+    max-tokens: ${AI_LLM_MAX_TOKENS:1500}
+    api-key: ${AI_LLM_API_KEY:${OPENAI_API_KEY:}}
+    base-url: ${AI_LLM_BASE_URL:${OPENAI_BASE_URL:}}
+  advisor:
+    candidate-top-k: ${AI_ADVISOR_CANDIDATE_TOP_K:10}
+    max-recommendations: ${AI_ADVISOR_MAX_RECOMMENDATIONS:5}
+    max-query-length: ${AI_ADVISOR_MAX_QUERY_LENGTH:500}
+  rate-limit:
+    enabled: ${RATE_LIMIT_AI_ENABLED:true}
+    per-user-per-hour: ${RATE_LIMIT_AI_PER_HOUR:300}
+    admin-per-hour: ${RATE_LIMIT_AI_ADMIN_PER_HOUR:1000}
+  embedding:
+    provider: ${AI_EMBEDDING_PROVIDER:fake}
+    model: ${AI_EMBEDDING_MODEL:text-embedding-3-small}
+    dimension: ${AI_EMBEDDING_DIMENSION:1536}
+    batch-size: ${AI_EMBEDDING_BATCH_SIZE:96}
+    cache-ttl-minutes: 60
+    api-key: ${AI_EMBEDDING_API_KEY:${OPENAI_API_KEY:}}
+    base-url: ${AI_EMBEDDING_BASE_URL:${OPENAI_BASE_URL:}}
+  # PDF RAG (Phase 7, docs/09-rag-design.md §2.3)
+  rag:
+    top-k: ${RAG_TOP_K:6}
+    score-threshold: ${RAG_SCORE_THRESHOLD:0.5}
+    chunk-size: ${RAG_CHUNK_SIZE:700}
+    chunk-overlap: ${RAG_CHUNK_OVERLAP:100}
+    max-context-chars: ${RAG_MAX_CONTEXT_CHARS:6000}
+    max-question-length: ${RAG_MAX_QUESTION_LENGTH:500}
+    embedding-timeout-seconds: ${RAG_EMBEDDING_TIMEOUT_SECONDS:60}
+    hybrid-enabled: ${RAG_HYBRID_ENABLED:true}
+    max-chunks-per-document: ${RAG_MAX_CHUNKS_PER_DOCUMENT:2}
+
+vector:
+  sync:
+    enabled: ${VECTOR_SYNC_ENABLED:true}
+    poll-interval-ms: ${VECTOR_SYNC_POLL_MS:15000}
+    initial-delay-ms: ${VECTOR_SYNC_INITIAL_DELAY_MS:10000}
+    batch-size: ${VECTOR_SYNC_BATCH_SIZE:25}
+    base-retry-seconds: ${VECTOR_SYNC_BASE_RETRY_SECONDS:10}
+  # Đồng bộ mô tả sách -> vector RAG (tài liệu ảo, docs/09-rag-design.md §2.9)
+  book-description-sync:
+    enabled: ${VECTOR_BOOK_DESC_SYNC_ENABLED:true}
+    poll-interval-ms: ${VECTOR_BOOK_DESC_SYNC_POLL_MS:30000}
+    initial-delay-ms: ${VECTOR_BOOK_DESC_SYNC_INITIAL_DELAY_MS:60000}
+    batch-size: ${VECTOR_BOOK_DESC_SYNC_BATCH_SIZE:50}
+    min-description-chars: ${VECTOR_BOOK_DESC_SYNC_MIN_CHARS:20}
+
+qdrant:
+  enabled: ${QDRANT_ENABLED:true}
+  host: ${QDRANT_HOST:localhost}
+  grpc-port: ${QDRANT_GRPC_PORT:6334}
+  http-port: ${QDRANT_HTTP_PORT:6333}
+  api-key: ${QDRANT_API_KEY:}
+  book-collection: ${QDRANT_BOOK_COLLECTION:book_embeddings}
+  document-collection: ${QDRANT_DOC_COLLECTION:document_embeddings}
+  dimension: ${QDRANT_DIMENSION:${AI_EMBEDDING_DIMENSION:1536}}
+  distance: ${QDRANT_DISTANCE:COSINE}
+  embedding-model: ${QDRANT_EMBEDDING_MODEL:text-embedding-3-small}
+  init-on-startup: ${QDRANT_INIT_ON_STARTUP:true}
+  use-tls: ${QDRANT_USE_TLS:false}
+  search:
+    book-top-k: ${QDRANT_SEARCH_BOOK_TOP_K:10}
+    document-top-k: ${QDRANT_SEARCH_DOC_TOP_K:4}
+    score-threshold: ${QDRANT_SEARCH_SCORE_THRESHOLD:0.5}
+
+# Dọn nhật ký cũ (audit_logs): mỗi chủ sở hữu (user_id → email → ip) chỉ giữ
+# max-logs-per-user dòng mới nhất; nhóm AUTH (đăng nhập/đổi mật khẩu/khoá tài
+# khoản) miễn trừ vĩnh viễn vì là dấu vết tấn công.
+audit:
+  retention:
+    enabled: ${AUDIT_RETENTION_ENABLED:true}
+    max-logs-per-user: ${AUDIT_RETENTION_MAX_PER_USER:2000}
+    batch-size: ${AUDIT_RETENTION_BATCH_SIZE:50000}
+    cron: ${AUDIT_RETENTION_CRON:0 30 3 * * *}
+
+# JWT (docs/12-security.md §2). JWT_SECRET bắt buộc ≥ 32 bytes; KHÔNG có fallback
+# trong bản base (chỉ profile local/test mới có secret dev). Thiếu biến → app dừng
+# ngay khi khởi động (fail-fast) thay vì chạy bằng secret đoán được.
+jwt:
+  secret: ${JWT_SECRET:}
+  access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+  refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  # Chống dò mật khẩu (brute-force) ở tầng ứng dụng (docs/12 §7), bổ sung cho rate-limit
+  # ở Caddy: sau max-attempts lần sai liên tiếp → khoá tạm theo email + theo IP.
+  login-guard:
+    enabled: ${LOGIN_GUARD_ENABLED:true}
+    max-attempts: ${LOGIN_GUARD_MAX_ATTEMPTS:5}
+    window-minutes: ${LOGIN_GUARD_WINDOW_MINUTES:15}
+    lock-minutes: ${LOGIN_GUARD_LOCK_MINUTES:15}
+    max-tracked-keys: ${LOGIN_GUARD_MAX_KEYS:100000}
+  # Chống spam đặt hàng khách vãng lai (docs/12). Không bắt đăng nhập/OTP; chặn bot bằng
+  # honeypot + timing + rate limit theo IP + Turnstile thích ứng + tự huỷ đơn CK quá hạn.
+  guest-checkout:
+    # Submit nhanh hơn ngưỡng này (ms) kể từ lúc mở form → coi là bot.
+    min-fill-millis: ${GUEST_MIN_FILL_MS:3000}
+    rate-limit:
+      enabled: ${GUEST_RATE_LIMIT_ENABLED:true}
+      # Ngưỡng theo IP đặt rộng vì nhiều khách thật dùng chung một IP (NAT/quán net).
+      per-ip-per-hour: ${GUEST_RATE_LIMIT_PER_IP_HOUR:10}
+      per-ip-per-day: ${GUEST_RATE_LIMIT_PER_IP_DAY:30}
+      max-tracked-ips: ${GUEST_RATE_LIMIT_MAX_IPS:50000}
+    # Cloudflare Turnstile — mặc định TẮT; đặt TURNSTILE_ENABLED=true + TURNSTILE_SECRET_KEY để bật.
+    # Ở chế độ thích ứng (always-challenge=false) chỉ thách thức khi IP vượt soft-threshold đơn/giờ.
+    turnstile:
+      enabled: ${TURNSTILE_ENABLED:false}
+      always-challenge: ${TURNSTILE_ALWAYS:false}
+      soft-threshold: ${TURNSTILE_SOFT_THRESHOLD:5}
+      secret-key: ${TURNSTILE_SECRET_KEY:}
+      verify-url: ${TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
+    # Tự huỷ đơn chuyển khoản còn PENDING quá hạn (chưa thanh toán) + hoàn kho. COD KHÔNG tự huỷ.
+    expire:
+      enabled: ${GUEST_ORDER_EXPIRE_ENABLED:true}
+      bank-transfer-hours: ${GUEST_ORDER_EXPIRE_BANK_TRANSFER_HOURS:24}
+      cron: ${GUEST_ORDER_EXPIRE_CRON:0 */15 * * * *}
+  # Ghi nhật ký tìm kiếm nền (SearchLogService): true để browse không cần kết nối
+  # PostgreSQL thứ hai song song; profile test đặt false để test đọc được bản ghi ngay.
+  search-log:
+    async: ${SEARCH_LOG_ASYNC:true}
+  # Email xác thực + thông báo đơn hàng.
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    # Gửi email thông báo bất đồng bộ (thread riêng) để request đặt hàng không chờ SMTP/Brevo.
+    async: ${MAIL_ASYNC:true}
+    # smtp (mặc định) hoặc brevo (gửi qua REST API Brevo cổng 443 - dùng khi ISP/paas
+    # như Render chặn SMTP cổng 587/465). brevo cần MAIL_BREVO_API_KEY (API key dạng xkeysib-...,
+    # KHÔNG phải SMTP key xsmtpsib-...) đặt trong env.
+    transport: ${MAIL_TRANSPORT:smtp}
+    brevo-api-key: ${MAIL_BREVO_API_KEY:}
+    verify-base-url: ${MAIL_VERIFY_BASE_URL:http://localhost:8081/api/auth/verify-email}
+    verify-ttl-hours: ${MAIL_VERIFY_TTL_HOURS:24}
+    redirect-url: ${MAIL_VERIFY_REDIRECT_URL:http://localhost:5173/login?verified=1}
+    reset-base-url: ${MAIL_RESET_BASE_URL:http://localhost:5173/reset-password}
+    # Địa chỉ website dùng cho link trong email (logo, footer, nút CTA).
+    site-url: ${MAIL_SITE_URL:http://localhost:5173}
+  # Lưu trữ tài liệu PDF (docs/09-rag-design.md §2.2) — nằm ngoài source code.
+  document:
+    storage-root: ${DOCUMENT_STORAGE_ROOT:./data/documents}
+    max-file-size-bytes: ${DOCUMENT_MAX_FILE_SIZE_BYTES:20971520}
+    min-meaningful-chars: ${DOCUMENT_MIN_MEANINGFUL_CHARS:40}
+    # Nguồn lưu trữ bền vững: fs (đĩa local) hoặc supabase (Supabase Storage).
+    # Trên Render/PaaS đĩa local là ephemeral — mỗi lần deploy là mất file PDF, phải dùng
+    # supabase: đặt SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (không đặt = tự động về fs).
+    storage-provider: ${DOCUMENT_STORAGE_PROVIDER:}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    supabase-bucket: ${SUPABASE_STORAGE_BUCKET:documents}
+  # Đăng nhập Google (docs/07 §3.4). Rỗng = tắt nút Google.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    frontend-redirect-url: ${GOOGLE_FRONTEND_REDIRECT_URL:http://localhost:5173/login}

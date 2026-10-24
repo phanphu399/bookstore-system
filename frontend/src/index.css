@@ -1,0 +1,348 @@
+@import 'tailwindcss';
+
+/*=============================
+  Design System Tokens & Theme Foundation
+  Tối ưu cho giao diện Nhà Sách Hiện Đại & Sang Trọng (Modern Tech Sapphire & Royal Indigo)
+  Chuẩn mực UI/UX 2026: Sắc nét, Hiện đại, Tương phản hài hoà, Responsive tối ưu
+=============================*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --radius: 0.75rem;
+
+  /* Semantic surface scale - Light theme */
+  --surface: oklch(0.995 0.002 260);
+  --surface-muted: oklch(0.97 0.005 260);
+  --surface-hover: oklch(0.95 0.01 265);
+
+  --background: oklch(0.992 0.003 260);
+  --foreground: oklch(0.16 0.025 260);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.025 260);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.025 260);
+
+  /* Primary: Electric Royal Indigo (Stripe/Linear modern aesthetic) */
+  --primary: oklch(0.49 0.23 268);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.96 0.02 268);
+  --secondary-foreground: oklch(0.38 0.16 268);
+
+  --muted: oklch(0.96 0.006 250);
+  --muted-foreground: oklch(0.48 0.02 260);
+
+  --accent: oklch(0.94 0.035 268);
+  --accent-foreground: oklch(0.35 0.18 268);
+
+  /* Functional Status Tokens */
+  --success: oklch(0.63 0.19 155);
+  --success-foreground: oklch(0.99 0 0);
+
+  --warning: oklch(0.76 0.17 70);
+  --warning-foreground: oklch(0.20 0.05 70);
+
+  --info: oklch(0.58 0.20 250);
+  --info-foreground: oklch(0.99 0 0);
+
+  --destructive: oklch(0.58 0.23 27);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.92 0.008 260);
+  --input: oklch(0.92 0.008 260);
+  --ring: oklch(0.49 0.23 268);
+  --focus-ring: oklch(0.49 0.23 268);
+}
+
+.dark {
+  --surface: oklch(0.16 0.025 260);
+  --surface-muted: oklch(0.13 0.02 260);
+  --surface-hover: oklch(0.20 0.03 260);
+
+  --background: oklch(0.11 0.022 260);
+  --foreground: oklch(0.98 0.005 260);
+
+  --card: oklch(0.15 0.025 260);
+  --card-foreground: oklch(0.98 0.005 260);
+
+  --popover: oklch(0.15 0.025 260);
+  --popover-foreground: oklch(0.98 0.005 260);
+
+  /* Primary: Radiant Electric Indigo in Dark Mode */
+  --primary: oklch(0.66 0.21 268);
+  --primary-foreground: oklch(0.11 0.022 260);
+
+  --secondary: oklch(0.21 0.025 260);
+  --secondary-foreground: oklch(0.92 0.01 260);
+
+  --muted: oklch(0.18 0.02 260);
+  --muted-foreground: oklch(0.65 0.02 260);
+
+  --accent: oklch(0.24 0.04 268);
+  --accent-foreground: oklch(0.98 0.005 260);
+
+  --success: oklch(0.68 0.18 155);
+  --success-foreground: oklch(0.11 0 0);
+
+  --warning: oklch(0.80 0.16 70);
+  --warning-foreground: oklch(0.11 0 0);
+
+  --info: oklch(0.68 0.18 250);
+  --info-foreground: oklch(0.11 0 0);
+
+  --destructive: oklch(0.63 0.21 27);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.24 0.025 260);
+  --input: oklch(0.24 0.025 260);
+  --ring: oklch(0.66 0.21 268);
+  --focus-ring: oklch(0.66 0.21 268);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary min-h-screen flex flex-col;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-touch-callout: none;
+  }
+  /* `clip` trước đây khiến mọi phần rộng hơn màn hình bị cắt vĩnh viễn mà
+     không có thanh cuộn để phát hiện — giờ dùng `hidden` trên body để hành vi
+     nhất quán với các popup render qua portal ra ngoài #root. */
+  body {
+    overflow-x: hidden;
+  }
+  #root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  code, pre, kbd, samp {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  /* Tránh Safari/Chrome tự động zoom in khi chạm vào ô input/select trên mobile (< 16px) */
+  @media screen and (max-width: 768px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.font-serif,
+.font-reader-serif {
+  font-family: 'Lora', 'Charter', Georgia, Cambria, 'Times New Roman', serif;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+}
+
+.font-reader-sans {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--foreground) 18%, transparent);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--foreground) 32%, transparent);
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/*
+ * Chừa vùng an toàn cho tai notch / dynamic island.
+ *
+ * index.html khai báo `viewport-fit=cover` + PWA (`apple-mobile-web-app-capable`), nên
+ * khi mở từ home screen trên iPhone (hoặc Samsung khi bật hiển thị toàn màn hình) nội
+ * dung tràn lên đúng vùng status bar. Trình duyệt thường `env(...)` = 0 nên trên máy
+ * tính và emulator vẫn thấy bình thường — chỉ máy thật mới lộ ra lỗi này.
+ *
+ * `min-height` cộng thêm chính khoảng inset để thanh 4rem không bị bóp lại khi có
+ * tai notch: `min-h-16` đơn thuần tính cả padding vào 64px nên header sẽ tụt còn
+ * khoảng 39px.
+ */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+  min-height: calc(4rem + env(safe-area-inset-top, 0px));
+}
+
+/* Glassmorphism & Animations */
+.glass-panel {
+  background: color-mix(in oklch, var(--card) 85%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+/*=============================
+  Leaflet Map & Pin Styles (Khắc phục vỡ tile do Tailwind preflight)
+=============================*/
+@import 'leaflet/dist/leaflet.css';
+
+.leaflet-pane img,
+.leaflet-tile-container img,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  width: 100%;
+  height: 100%;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 30 !important;
+}
+
+/*=============================
+  In / Xuất PDF (Trang Báo cáo)
+  Ẩn khung điều hướng và nút bấm khi in để chỉ còn bảng số liệu; màu nền tự động bị bỏ
+  nên nội dung đen trên nền trắng là mặc định của hộp thoại "In" của trình duyệt.
+=============================*/
+@media print {
+  body {
+    background: #ffffff;
+  }
+
+  aside,
+  header,
+  [data-print-hide='true'] {
+    display: none !important;
+  }
+
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  main * {
+    overflow: visible !important;
+  }
+
+  /* Bảng báo cáo có thể dài hơn một trang A4, cho phép cắt trang ở đúng ranh giới dòng. */
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  /* Biểu đồ recharts là SVG: ép chữ/border về đen để in rõ, tránh màu chữ quá nhạt. */
+  .recharts-text {
+    fill: #111827 !important;
+  }
+}
+
+.leaflet-pane {
+  z-index: 10 !important;
+}
+@layer utilities {
+  @keyframes shine {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(200%); }
+  }
+  .animate-shine {
+    animation: shine 3s infinite linear;
+  }
+  @keyframes gradient-x {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .animate-gradient-x {
+    animation: gradient-x 4s ease infinite;
+    background-size: 200% 200%;
+  }
+}
+

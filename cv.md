@@ -1,171 +1,143 @@
-# QUY CHUẨN LÀM VIỆC NHÓM & QUY TRÌNH QUẢN LÝ DỰ ÁN (GIT & GITHUB)
-**Dự án:** Smart Bookstore Platform (Spring Boot + React/Next.js + Qdrant Vector AI)  
-**Mô hình:** Feature Squad Full-stack (3 thành viên tự chủ module, có Lead chuyên môn)
+# KẾ HOẠCH PHÂN CHIA CÔNG VIỆC VÀ QUY TRÌNH QUẢN TRỊ DỰ ÁN
+**Dự án:** Smart Bookstore Platform (Spring Boot + React/TypeScript + Qdrant Vector AI)  
+**Mô hình vận hành:** Feature Squad (Phát triển theo module nghiệp vụ Full-stack)
 
 ---
 
-## PHẦN 1: BẢNG PHÂN CHIA 3 MODULE FULL-STACK (CHI TIẾT ĐẾN TỪNG PACKAGE)
+## 1. PHÂN CHIA TRÁCH NHIỆM THEO MODULE
 
-```
-                            SƠ ĐỒ PHÂN CHIA HỆ THỐNG
-┌─────────────────────────────────┬─────────────────────────────────┬─────────────────────────────────┐
-│     MODULE 1: NỀN TẢNG & CRM    │   MODULE 2: COMMERCE & PAYMENT  │   MODULE 3: AI, SEARCH & OPS    │
-│  (Auth, User, CMS, Thông báo)   │ (Catalog, Giỏ hàng, Đơn, Voucher)│ (RAG, Vector, Đánh giá, DevOps) │
-└─────────────────────────────────┴─────────────────────────────────┴─────────────────────────────────┘
-```
+Hệ thống được chia thành 3 phân hệ độc lập. Mỗi thành viên chịu trách nhiệm toàn diện trên phân hệ được phân công từ Cơ sở dữ liệu, API Backend, Giao diện người dùng đến Trang quản trị Admin.
 
-### 👤 THÀNH VIÊN 1: MODULE NỀN TẢNG, BẢO MẬT & CRM (Platform & Customer)
-* **Backend Packages:**
-  * `auth`: Đăng ký, đăng nhập JWT, Refresh token, OAuth2 Google, đổi/quên mật khẩu, kích hoạt qua Email.
-  * `user` & `address`: Profile người dùng, avatar, sổ địa chỉ nhận hàng (`UserAddress`).
-  * `admin` (phần User/Hệ thống) & `audit`: Quản lý danh sách tài khoản, khóa/mở user, phân quyền `ROLE_ADMIN`/`ROLE_CUSTOMER`, Audit log hành động người dùng, bảo mật API Headers.
-  * `cms` & `banner`: Quản lý banner slider khuyến mãi, tin tức/bài viết, trang chính sách.
-  * `notification`: Chuông thông báo đẩy realtime và gửi email giao dịch.
-* **Frontend Features:**
-  * `features/auth`: Màn hình Đăng nhập, Đăng ký, Quên mật khẩu, Modal xác thực.
-  * `features/address`: Giao diện quản lý sổ địa chỉ, chọn địa chỉ mặc định.
-  * `features/cms`: Slider Banner trang chủ, trang chi tiết bài viết, trang tĩnh chính sách.
-  * `features/notifications`: Chuông thông báo trên Header, dropdown danh sách thông báo.
-  * `features/admin`: Trang quản lý tài khoản User, quản lý Banner, xem nhật ký Audit Log.
-* **Vai trò Lead kiêm nhiệm:** **Tech Lead Backend**
-  * Dựng cấu trúc chuẩn Backend: Base Entity (`createdAt`, `updatedAt`), chuẩn hóa mã lỗi `GlobalExceptionHandler`, cấu hình Spring Security.
-* **Vũ khí khi bảo vệ với Giảng viên:** Khả năng thiết kế hệ thống bảo mật chặt chẽ (Spring Security + JWT), cơ chế phân quyền RBAC và chống brute-force/tấn công phổ biến.
+### 👤 Thành viên 1: Phân hệ Nền tảng, Xác thực & Quản trị Nội dung
+* **Backend (`backend/src/main/java/com/bookstore/`):**
+  * `auth`: Xác thực người dùng, JWT, Refresh Token, OAuth2, khôi phục mật khẩu, xác thực qua email.
+  * `user`, `address`: Quản lý hồ sơ cá nhân, phân quyền tài khoản (`ADMIN`, `CUSTOMER`), sổ địa chỉ giao hàng.
+  * `admin` (phần User), `audit`: Quản lý danh sách người dùng, cơ chế Audit Log ghi nhận lịch sử thao tác hệ thống, cấu hình bảo mật API.
+  * `cms`, `banner`: Quản lý nội dung trang chủ (banner slider), bài viết tin tức, các trang chính sách.
+  * `notification`: Quản lý hệ thống thông báo người dùng và email tự động.
+* **Frontend (`frontend/src/features/`):**
+  * `auth`: Giao diện Đăng nhập, Đăng ký, Quên mật khẩu, modal xác thực.
+  * `address`: Giao diện quản lý sổ địa chỉ của khách hàng.
+  * `cms`: Hiển thị banner, danh sách và chi tiết bài viết, các trang nội dung tĩnh.
+  * `notifications`: Component chuông thông báo trên Header và bảng danh sách thông báo.
+  * `admin`: Các trang quản trị tài khoản người dùng, quản trị banner/tin tức và nhật ký audit log.
 
 ---
 
-### 👤 THÀNH VIÊN 2: MODULE THƯƠNG MẠI ĐIỆN TỬ CỐT LÕI (E-Commerce Core)
-* **Backend Packages:**
-  * `book`, `category`, `author`, `publisher`: Quản lý sách, thể loại, tác giả, nhà xuất bản, bộ lọc đa tiêu chí, phân trang.
-  * `imports`: Tính năng import danh mục sách hàng loạt từ file Excel/CSV cho Admin.
-  * `cart`: Giỏ hàng (hỗ trợ cả khách vãng lai Guest lẫn tài khoản đăng nhập), tính tổng tiền tức thời.
-  * `order`: Luồng tạo đơn hàng, quản lý giao dịch (ACID), trừ tồn kho an toàn (chống overselling), theo dõi tiến trình đơn hàng.
-  * `voucher`: Mã giảm giá, voucher freeship, hệ thống phân hạng hội viên (Member levels: Bronze, Silver, Gold...).
-  * *Tích hợp thanh toán:* Cổng thanh toán VNPay / Sacombank QR / COD và xử lý callback IPN.
-* **Frontend Features:**
-  * `features/books`: Trang danh mục sách + bộ lọc nâng cao (theo giá, thể loại, tác giả), trang chi tiết sách (`BookDetail`).
-  * `features/cart`: Trang giỏ hàng, tương tác tăng/giảm số lượng realtime, mini-cart trên header.
-  * `features/orders`: Trang thanh toán Checkout, trang theo dõi đơn hàng (`OrderDetail`, `TrackOrder`), hóa đơn in ấn (`OrderPrintDocuments`).
-  * `features/vouchers`: Ví voucher, giao diện nhập và áp mã giảm giá khi thanh toán.
-  * `features/admin`: Trang quản lý Kho sách (thêm/sửa sách, tải ảnh bìa), Quản lý đơn hàng (đổi trạng thái giao hàng), Quản lý mã giảm giá.
-* **Vai trò Lead kiêm nhiệm:** **Design System Lead Frontend**
-  * Setup bộ nhận diện Frontend: Theme màu chủ đạo, font chữ, layout responsive (Header/Footer), các component tái sử dụng (Button, Input, Modal, Table, Badge).
-* **Vũ khí khi bảo vệ với Giảng viên:** Nghiệp vụ cốt lõi e-commerce hoàn chỉnh, bảo đảm toàn vẹn dữ liệu đơn hàng (Transactional/Concurrency) và quy trình thanh toán trực tuyến bảo mật.
+### 👤 Thành viên 2: Phân hệ Thương mại điện tử & Thanh toán
+* **Backend (`backend/src/main/java/com/bookstore/`):**
+  * `book`, `category`, `author`, `publisher`: Quản trị danh mục sách, thể loại, tác giả, nhà xuất bản; xử lý lọc dữ liệu và phân trang.
+  * `imports`: Xử lý import dữ liệu sách hàng loạt từ file Excel/CSV.
+  * `cart`: Xử lý logic giỏ hàng (khách vãng lai và tài khoản đã đăng nhập), tính toán giá trị giỏ hàng.
+  * `order`: Quy trình tạo đơn hàng, quản lý trạng thái đơn, kiểm soát số lượng tồn kho (concurrency control).
+  * `voucher`: Hệ thống mã giảm giá, tính toán chiết khấu và quy định cấp bậc thành viên.
+  * Tích hợp cổng thanh toán trực tuyến (VNPay, Sacombank QR, COD) và xử lý callback/IPN.
+* **Frontend (`frontend/src/features/`):**
+  * `books`: Trang danh sách sản phẩm, bộ lọc tìm kiếm theo thuộc tính, trang chi tiết sách.
+  * `cart`: Trang giỏ hàng, cập nhật số lượng và tính tổng tiền theo thời gian thực.
+  * `orders`: Trang thanh toán (Checkout), trang chi tiết đơn hàng, tra cứu tiến trình đơn và in hóa đơn.
+  * `vouchers`: Giao diện ví voucher và áp dụng mã giảm giá khi đặt hàng.
+  * `admin`: Các trang quản trị kho sách, quản trị đơn hàng (cập nhật trạng thái xử lý) và quản lý chương trình khuyến mãi.
 
 ---
 
-### 👤 THÀNH VIÊN 3: MODULE AI TƯ VẤN, TÌM KIẾM THÔNG MINH & DEVOPS (AI, Search & DevOps)
-* **Backend Packages & Hạ tầng:**
-  * `ai`, `embedding`, `semantic`, `vector`, `document`: Pipeline trích xuất nội dung sách, tính toán vector embedding, kết nối **Qdrant Vector DB**, xây dựng Chatbot AI Advisor và Semantic Search.
-  * `review`: Hệ thống đánh giá sao, bình luận sách kèm kiểm duyệt nội dung.
-  * `favorite`: Chức năng danh sách yêu thích (Wishlist) và thuật toán gợi ý sách liên quan.
-  * `report` & `admin/DashboardService`: Tính toán số liệu thống kê doanh thu, biểu đồ top sách bán chạy.
-  * `infra` & `loadtest`: Viết `docker-compose.yml`, proxy Caddy, bộ kịch bản kiểm thử tải **k6** (`k6-loadtest.js`) giả lập hàng ngàn user mua hàng/chat AI đồng thời.
-* **Frontend Features:**
-  * `features/ai`: Widget Chatbot tư vấn sách AI góc màn hình, thanh tìm kiếm ngữ nghĩa thông minh (`SmartSearch`).
-  * `features/reviews`: Khối đánh giá sao, form gửi nhận xét kèm logic chỉ cho phép đánh giá khi đã mua sách.
-  * `features/favorites`: Trang danh sách sản phẩm yêu thích (Wishlist).
-  * `features/admin`: Trang Dashboard biểu đồ doanh thu (Charts) và màn hình cấu hình AI (Prompt/Model).
-* **Vai trò Lead kiêm nhiệm:** **DevOps & QA Lead**
-  * Đóng gói toàn bộ hệ thống bằng Docker để 2 bạn còn lại chỉ cần gõ 1 lệnh là chạy được toàn bộ môi trường (DB, Qdrant, Backend, Frontend). Quản lý tài liệu kỹ thuật (`docs`).
-* **Vũ khí khi bảo vệ với Giảng viên:** Ứng dụng công nghệ AI tiên tiến (RAG + Qdrant Vector Search) và báo cáo thực nghiệm chịu tải thực tế bằng k6 (Metrics, RPS, Latency).
+### 👤 Thành viên 3: Phân hệ AI Tư vấn, Tìm kiếm & Hạ tầng Hệ thống
+* **Backend & Hạ tầng (`backend/src/main/java/com/bookstore/`, `infra/`, `loadtest/`):**
+  * `ai`, `embedding`, `semantic`, `vector`, `document`: Xử lý trích xuất văn bản, tạo vector embedding, tích hợp cơ sở dữ liệu vector Qdrant, xây dựng pipeline RAG cho Chatbot tư vấn và tìm kiếm ngữ nghĩa.
+  * `review`: Hệ thống đánh giá, chấm điểm sao, bình luận sách và kiểm duyệt nội dung.
+  * `favorite`: Quản lý danh sách sản phẩm yêu thích (Wishlist).
+  * `report`, `admin/DashboardService`: Xử lý dữ liệu báo cáo thống kê doanh thu và phân tích kinh doanh.
+  * `infra`, `loadtest`: Cấu hình Docker, Docker-compose, proxy Caddy; kịch bản kiểm thử hiệu năng và đo tải hệ thống bằng k6.
+* **Frontend (`frontend/src/features/`):**
+  * `ai`: Widget AI Chatbot tư vấn, giao diện tìm kiếm ngữ nghĩa thông minh.
+  * `reviews`: Giao diện hiển thị đánh giá và form gửi nhận xét của người mua hàng.
+  * `favorites`: Giao diện danh sách sản phẩm đã lưu.
+  * `admin`: Trang Dashboard hiển thị biểu đồ phân tích số liệu kinh doanh và màn hình cấu hình tham số AI.
 
 ---
 
-## PHẦN 2: 5 NGUYÊN TẮC VÀNG TRÁNH XUNG ĐỘT VÀ LỘN XỘN CODE
+## 2. QUY ĐỊNH KỸ THUẬT VÀ PHỐI HỢP TRONG NHÓM
 
-Khi cả 3 người cùng làm Full-stack, nguy cơ lớn nhất là "mỗi người viết 1 kiểu" hoặc "sửa đè code của nhau". Toàn đội phải tuân thủ nghiêm ngặt 5 nguyên tắc sau:
+Nhằm đảm bảo tính nhất quán của mã nguồn và hạn chế tối đa xung đột khi cùng phát triển, các thành viên bắt buộc tuân thủ 5 quy định sau:
 
-### 1. Nguyên tắc Khóa Schema Database (Database Migration Rule)
-* **Tuyệt đối không:** Không ai được tự ý vào MySQL/PostgreSQL bấm sửa cột hay xóa bảng bằng tay.
-* **Quy tắc:** Mọi thay đổi về cấu trúc bảng (thêm cột, tạo bảng mới) bắt buộc phải do **Thành viên 1 (Lead BE)** review và tạo file migration script hoặc file `.sql` chung. Người nào cần thêm cột phải nhắn vào nhóm để chốt tên cột trước.
+### 2.1. Quản lý Cơ sở dữ liệu (Database Schema)
+* Không chỉnh sửa trực tiếp cấu trúc bảng trên hệ quản trị cơ sở dữ liệu.
+* Khi có nhu cầu thêm bảng hoặc chỉnh sửa cột, thành viên phụ trách phải thông báo và thống nhất trước với nhóm; mọi thay đổi cấu trúc đều phải được lưu lại dưới dạng file script migration chung.
 
-### 2. Nguyên tắc Thống nhất Response API (API Contract Rule)
-Tất cả API Backend trả về cho Frontend phải tuân theo đúng 1 khuôn mẫu duy nhất mà Thành viên 1 đã dựng:
-```json
-{
-  "success": true,
-  "message": "Thành công",
-  "data": { ... }
-}
-```
-Khi có lỗi, bắt buộc trả về mã lỗi và thông báo rõ ràng (không để văng lỗi 500 trắng trang).
+### 2.2. Chuẩn hóa Định dạng Dữ liệu API (API Contract)
+* Mọi API trả về cho Frontend phải tuân thủ cấu trúc chuẩn:
+  ```json
+  {
+    "success": true,
+    "message": "Thông báo kết quả",
+    "data": { ... }
+  }
+  ```
+* Trong trường hợp phát sinh lỗi, API phải trả về đúng HTTP Status Code kèm mã lỗi và thông báo cụ thể thông qua bộ xử lý ngoại lệ tập trung (`GlobalExceptionHandler`).
 
-### 3. Nguyên tắc Dùng chung Component Frontend (UI Consistency Rule)
-* Trước khi tự code một nút bấm (Button), bảng (Table), ô nhập (Input) hay cửa sổ (Modal), **Thành viên 2** đã tạo sẵn trong `features/shared/ui/`.
-* Cả 3 người **bắt buộc phải tái sử dụng các component này**, không được tự viết CSS lẻ tẻ gây lệch màu hoặc lệch font giữa các trang.
+### 2.3. Tái sử dụng Thành phần Giao diện (UI Components)
+* Ưu tiên sử dụng các thành phần giao diện dùng chung đã được định nghĩa tại `frontend/src/features/shared/ui/` (Button, Input, Table, Modal, Badge).
+* Không tự viết lại các thành phần cơ bản nhằm đảm bảo tính đồng bộ về giao diện và trải nghiệm người dùng trên toàn hệ thống.
 
-### 4. Nguyên tắc "Không ai được Commit thẳng vào main"
-* Nhánh `main` trên GitHub là "thánh địa" chỉ chứa code đã chạy ổn định.
-* Mọi tính năng, sửa lỗi đều phải làm trên **nhánh riêng** (`feat/...`) và đưa vào `main` thông qua **Pull Request (PR)**.
+### 2.4. Nguyên tắc Quản lý Nhánh (Branching Policy)
+* Nhánh `main` là nhánh chính, chỉ chứa mã nguồn đã kiểm thử và hoạt động ổn định.
+* Không thực hiện commit hoặc push trực tiếp mã nguồn vào nhánh `main`. Mọi công việc phải được thực hiện trên các nhánh riêng biệt.
 
-### 5. Nguyên tắc Review chéo bắt buộc (Peer Review)
-* Khi một thành viên tạo PR, **ít nhất 1 trong 2 người còn lại phải vào đọc lướt code**, test thử xem chạy được không rồi mới bấm **Approve** và **Merge**.
-* Nhờ vậy, cả nhóm đều nắm được toàn bộ dự án đang phát triển đến đâu, không ai bị "tối cổ" khi giảng viên hỏi.
+### 2.5. Quy trình Kiểm duyệt Mã nguồn (Code Review)
+* Mọi thay đổi đưa vào nhánh `main` đều phải thông qua Pull Request (PR).
+* Mỗi Pull Request phải có ít nhất 1 thành viên khác trong nhóm xem xét, kiểm tra và chấp thuận (Approve) trước khi tiến hành hợp nhất (Merge).
 
 ---
 
-## PHẦN 3: QUY TRÌNH THỰC HIỆN HÀNG NGÀY (CÔNG THỨC 5 BƯỚC CỰC KỲ DỄ HIỂU)
+## 3. QUY TRÌNH THỰC HIỆN CÔNG VIỆC VỚI GIT & GITHUB
 
-Mỗi khi bắt đầu làm một công việc mới, mỗi thành viên chỉ cần làm theo đúng 5 bước sau:
+Quy trình chuẩn cho mỗi công việc (Task/Feature):
 
-```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  BƯỚC 1      │     │  BƯỚC 2      │     │  BƯỚC 3      │     │  BƯỚC 4      │     │  BƯỚC 5      │
-│  Nhận Task   │ ──> │  Kéo code    │ ──> │  Tạo nhánh   │ ──> │  Commit &    │ ──> │  Mở PR &     │
-│  trên GitHub │     │  mới nhất    │     │  riêng để làm│     │  Push nhánh  │     │  Duyệt gộp   │
-└──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
-```
+### Bước 1: Tiếp nhận công việc
+* Truy cập mục **Projects** trên GitHub Repository.
+* Chuyển thẻ công việc được giao từ trạng thái **Todo** sang **In Progress**. Ghi nhận số thứ tự của Issue tương ứng (ví dụ: `#12`).
 
-### Bước 1: Nhận Task trên GitHub Projects
-* Mở tab **Projects** trên GitHub repo, nhìn vào bảng Kanban.
-* Kéo thẻ việc của mình từ cột **Todo** sang cột **In Progress** (Ví dụ: Thẻ `#2: [E-Commerce] Xây dựng trang Giỏ hàng`).
-
-### Bước 2: Kéo code mới nhất từ `main` về máy
-Mở Terminal tại thư mục dự án và gõ:
+### Bước 2: Đồng bộ mã nguồn mới nhất
+Trước khi bắt đầu viết mã, chuyển về nhánh chính và kéo toàn bộ cập nhật mới nhất về máy:
 ```bash
 git checkout main
 git pull origin main
 ```
 
-### Bước 3: Tạo nhánh riêng để làm việc
-Tuyệt đối không code trên `main`. Hãy tạo nhánh mới đặt tên theo quy tắc:
-* Làm tính năng mới: `feat/<ten-tinh-nang>`
-* Sửa lỗi: `fix/<ten-loi>`
+### Bước 3: Tạo nhánh làm việc độc lập
+Khởi tạo nhánh mới từ `main` theo quy tắc đặt tên:
+* Tính năng mới: `feat/<tên-tính-năng>`
+* Sửa lỗi: `fix/<tên-lỗi>`
 
-*Ví dụ:*
 ```bash
-git checkout -b feat/cart-page
+git checkout -b feat/cart-management
 ```
 
-### Bước 4: Code, Lưu lại (Commit) và Đẩy lên GitHub
-Bạn cứ code bình thường. Code xong phần việc thì lưu lại:
+### Bước 4: Triển khai và xác nhận thay đổi (Commit)
+Sau khi hoàn thành công việc và kiểm thử cục bộ:
 ```bash
-git status                                           # Xem các file vừa sửa
-git add .                                            # Chọn lưu các file
-git commit -m "feat(cart): implement cart ui and api" # Ghi chú rõ ràng việc vừa làm
-git push -u origin feat/cart-page                   # Đẩy nhánh lên GitHub
+git status
+git add .
+git commit -m "feat(cart): implement cart api and checkout integration"
+git push -u origin feat/cart-management
 ```
 
-### Bước 5: Mở Pull Request (PR) & Tự động đóng Task
-1. Mở GitHub trên trình duyệt, bấm nút **Compare & pull request** màu vàng vừa hiện lên.
-2. Tại ô mô tả PR, ghi từ khóa ma thuật:
+### Bước 5: Tạo Pull Request và Đóng Issue tự động
+1. Truy cập giao diện GitHub, chọn **Compare & pull request** cho nhánh vừa tải lên.
+2. Tại phần mô tả, thêm cú pháp đóng issue tự động:
    ```text
-   Closes #2
+   Closes #12
    ```
-   *(Thay `#2` bằng số Task của bạn. Khi PR được duyệt, GitHub sẽ tự động kéo thẻ việc đó sang cột **Done**!).*
-3. Tag tên bạn trong nhóm vào phần **Reviewers**.
-4. Người được tag vào xem qua code, bấm nút xanh **Approve** $\rightarrow$ Bấm **Merge pull request**.
-5. Xong! Bạn đã hoàn thành 1 task chuyên nghiệp như kỹ sư đi làm thực tế.
+3. Chỉ định thành viên trong nhóm vào mục **Reviewers**.
+4. Sau khi được duyệt, thực hiện thao tác **Merge pull request**. Hệ thống sẽ tự động cập nhật trạng thái của Issue `#12` sang **Done** trên bảng quản lý tiến độ.
 
 ---
 
-## PHẦN 4: LỘ TRÌNH ĐẨY CODE LÊN REPO MỚI BAN ĐẦU (CLEAN PUSH)
+## 4. KẾ HOẠCH TÍCH HỢP MÃ NGUỒN BAN ĐẦU THEO THỨ TỰ PULL REQUEST
 
-Vì nhóm đã có sẵn toàn bộ source code nhưng muốn đẩy lên theo đúng quy trình để có lịch sử Git đẹp mắt:
+Để thiết lập lịch sử phát triển chuẩn xác trên GitHub từ mã nguồn hiện có, việc đưa code lên hệ thống sẽ được thực hiện theo 3 giai đoạn:
 
-* **Giai đoạn 0 (Khởi tạo):** Nhánh `main` chỉ chứa `README.md` và `.gitignore`.
-* **Giai đoạn 1 (Module 1 PR):** Thành viên 1 tạo nhánh `feat/platform-auth-crm` -> Đẩy phần code Auth, User, CMS, Notification -> Mở PR #1 -> Nhóm review và Merge.
-* **Giai đoạn 2 (Module 2 PR):** Thành viên 2 kéo `main` mới về -> Tạo nhánh `feat/ecommerce-core` -> Đẩy phần Books, Cart, Order, Voucher, Payment -> Mở PR #2 -> Nhóm review và Merge.
-* **Giai đoạn 3 (Module 3 PR):** Thành viên 3 kéo `main` mới về -> Tạo nhánh `feat/ai-rag-devops` -> Đẩy phần AI, Vector, Review, Docker, K6 -> Mở PR #3 -> Nhóm review và Merge.
-
-Sau 3 bước này, repo GitHub của nhóm sẽ hiển thị lịch sử phát triển hoàn hảo: có Issues, có Pull Requests, có phân công rõ ràng, sẵn sàng 100% để báo cáo trước bất kỳ Giảng viên khó tính nào!
+1. **Khởi tạo:** Nhánh `main` trên GitHub chỉ chứa cấu hình cơ bản (`README.md`, `.gitignore`).
+2. **Giai đoạn 1 (Pull Request #1):** Thành viên 1 đẩy phân hệ Nền tảng, Xác thực và Quản trị người dùng $\rightarrow$ Nhóm kiểm tra và merge vào `main`.
+3. **Giai đoạn 2 (Pull Request #2):** Thành viên 2 đồng bộ `main`, đẩy phân hệ Thương mại điện tử, Giỏ hàng, Đơn hàng và Thanh toán $\rightarrow$ Nhóm kiểm tra và merge vào `main`.
+4. **Giai đoạn 3 (Pull Request #3):** Thành viên 3 đồng bộ `main`, đẩy phân hệ AI RAG, Tìm kiếm vector, Đánh giá và Cấu hình hạ tầng Docker/K6 $\rightarrow$ Nhóm kiểm tra và hoàn tất tích hợp vào `main`.

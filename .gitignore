@@ -1,0 +1,42 @@
+# Node
+node_modules/
+dist/
+*.local
+
+# Java / Maven
+backend/target/
+backend/.mvn/wrapper/*.jar
+*.class
+*.log
+
+# scripts run system
+start.bat
+stop.bat
+start.ps1
+stop.ps1
+
+# Environment / secrets (KHÔNG commit)
+.env
+.env.*
+!.env.example
+backend/.env*
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Runtime data
+infra/data/
+data/
+!frontend/src/features/architecture-visualizer/data/
+!frontend/src/features/architecture-visualizer/data/**
+*.pem
+
+# Uploaded / generated files
+backend/data/
+
+# Báo cáo niên luận (tài liệu cục bộ, không commit)
+documennt_important/

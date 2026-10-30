@@ -176,5 +176,4 @@ docs/      Design & specification documents
 - [17 — Email templates](docs/17-email-templates.md)
 
 ---
-#   b o o k s t o r e - s y s t e m  
- 
+#

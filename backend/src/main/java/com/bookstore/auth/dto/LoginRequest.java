@@ -1,0 +1,15 @@
+package com.bookstore.auth.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+/** Đăng nhập (docs/03 UC-USER-02). */
+public record LoginRequest(
+        @NotBlank(message = "Email không được để trống")
+        @Email(message = "Email không hợp lệ")
+        String email,
+
+        @NotBlank(message = "Mật khẩu không được để trống")
+        String password
+) {
+}

@@ -5,4 +5,3 @@ public record NotificationResponse(
         long pendingOrders
 ) {
 }
-    

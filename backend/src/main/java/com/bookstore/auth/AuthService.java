@@ -23,6 +23,7 @@ import com.bookstore.config.AppProperties;
 import com.bookstore.notification.EmailService;
 import com.bookstore.user.Role;
 import com.bookstore.user.RoleRepository;
+import com.bookstore.user.User;
 import com.bookstore.user.UserMapper;
 import com.bookstore.user.UserRepository;
 import com.bookstore.user.UserStatus;

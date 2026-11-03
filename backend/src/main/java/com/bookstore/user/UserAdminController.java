@@ -1,137 +1,288 @@
 package com.bookstore.user;
 
-import com.bookstore.audit.AuditLogQueryService;
-import com.bookstore.audit.AuditLogResponse;
-import com.bookstore.common.dto.PageResponse;
-import com.bookstore.common.security.AuthenticatedUser;
-import com.bookstore.user.dto.AdminCreateUserRequest;
-import com.bookstore.user.dto.AdminLockRequest;
-import com.bookstore.user.dto.AdminUpdateUserRequest;
-import com.bookstore.user.dto.UserResponse;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import com.bookstore.common.domain.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
-/**
- * Quản trị người dùng (docs/03 UC-ADM-05). Toàn bộ path yêu cầu quyền {@code user:write}.
- */
-@RestController
-@RequestMapping("/api/users")
-@Tag(name = "Users", description = "Quản trị người dùng (admin, user:write)")
-public class UserAdminController {
+/** Người dùng — docs/06 §3.1. Email luôn chuẩn hoá lowercase khi lưu. */
+@Entity
+@Table(name = "users")
+public class User extends BaseEntity {
 
-    private final UserService userService;
-    private final AuditLogQueryService auditLogQueryService;
+    @Column(nullable = false, unique = true, length = 255)
+    private String email;
 
-    public UserAdminController(UserService userService, AuditLogQueryService auditLogQueryService) {
-        this.userService = userService;
-        this.auditLogQueryService = auditLogQueryService;
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
+
+    @Column(name = "full_name", nullable = false, length = 255)
+    private String fullName;
+
+    @Column(length = 20)
+    private String phone;
+
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "preferred_categories", columnDefinition = "text[]")
+    private List<String> preferredCategories = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "interested_skills", columnDefinition = "text[]")
+    private List<String> interestedSkills = new ArrayList<>();
+
+    @Column(name = "reading_level", length = 30)
+    private String readingLevel = "ALL_LEVELS";
+
+    @Column(name = "bio", columnDefinition = "text")
+    private String bio;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, length = 20)
+    private UserStatus status = UserStatus.ACTIVE;
+
+    @Column(nullable = false)
+    private boolean deleted = false;
+
+    /** Lý do khoá/vô hiệu hoá tài khoản (NULL = khoá không ghi lý do) — hiển thị lại cho user/admin. */
+    @Column(name = "lock_reason", length = 500)
+    private String lockReason;
+
+    /** Thời điểm xác thực email — NULL nghĩa là chưa xác thực (đăng nhập bị chặn). */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    /** SHA-256 của token xác thực email (dùng 1 lần). */
+    @Column(name = "email_verify_token_hash", length = 64)
+    private String emailVerifyTokenHash;
+
+    @Column(name = "email_verify_token_expires_at")
+    private Instant emailVerifyTokenExpiresAt;
+
+    /** SHA-256 của token khôi phục mật khẩu (dùng 1 lần). */
+    @Column(name = "password_reset_token_hash", length = 64)
+    private String passwordResetTokenHash;
+
+    @Column(name = "password_reset_token_expires_at")
+    private Instant passwordResetTokenExpiresAt;
+
+    /** Lần hoạt động gần nhất — presence realtime (online nếu trong ~2 phút). */
+    @Column(name = "last_active_at")
+    private Instant lastActiveAt;
+
+    /** Tổng tiền các đơn DELIVERED — nguồn tính hạng thành viên (V59). */
+    @Column(name = "total_spent", nullable = false, precision = 14, scale = 2)
+    private java.math.BigDecimal totalSpent = java.math.BigDecimal.ZERO;
+
+    /** Hạng thành viên: BRONZE/SILVER/GOLD/PLATINUM (V59, {@link MemberLevel}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "member_level", nullable = false, length = 20)
+    private MemberLevel memberLevel = MemberLevel.BRONZE;
+
+    /** Thời điểm tính lại hạng gần nhất. */
+    @Column(name = "level_updated_at")
+    private Instant levelUpdatedAt;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<Role> roles = new LinkedHashSet<>();
+
+    public String getEmail() {
+        return email;
     }
 
-    /**
-     * Nhật ký hoạt động của riêng người dùng này (V54). Nằm cùng hồ sơ để modal
-     * "Xem thông tin chi tiết" hiện được cả lịch sử thao tác, không phải mở
-     * trang nhật ký rồi tìm theo email. Trang nhật ký vẫn là nơi tra cứu đầy đủ.
-     */
-    @Operation(summary = "Nhật ký hoạt động của một người dùng")
-    @GetMapping("/{id}/audit-logs")
-    public PageResponse<AuditLogResponse> auditLogs(@PathVariable UUID id,
-                                                    @RequestParam(required = false) String action,
-                                                    @RequestParam(required = false) String resource,
-                                                    @RequestParam(required = false) String status,
-                                                    @RequestParam(required = false)
-                                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-                                                    @RequestParam(required = false)
-                                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                                    @RequestParam(defaultValue = "1") int page,
-                                                    @RequestParam(defaultValue = "10") int size) {
-        userService.getAdmin(id); // 404 nếu tài khoản không tồn tại (tránh trả danh sách rỗng)
-        return auditLogQueryService.searchByUser(id, action, resource, status, from, to, page, size);
+    public void setEmail(String email) {
+        this.email = email == null ? null : email.trim().toLowerCase();
     }
 
-    @Operation(summary = "Tìm kiếm/phân trang người dùng")
-    @GetMapping
-    public PageResponse<UserResponse> search(
-            @RequestParam(required = false) String query,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String role,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return userService.search(query, status, role, page, size);
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
-    /**
-     * Trả danh sách theo bộ lọc để giao diện xuất CSV (tối đa {@link UserService#MAX_EXPORT_ROWS}
-     * dòng). Nằm tách riêng khỏi {@code GET /users} vì trang đó luôn bị phân trang 20 dòng.
-     */
-    @Operation(summary = "Lấy danh sách người dùng để xuất CSV")
-    @GetMapping("/export")
-    public java.util.List<UserResponse> export(
-            @RequestParam(required = false) String query,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String role,
-            @RequestParam(defaultValue = "5000") int limit) {
-        return userService.exportUsers(query, status, role, limit);
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
-    @Operation(summary = "Xem chi tiết người dùng")
-    @GetMapping("/{id}")
-    public UserResponse get(@PathVariable UUID id) {
-        return userService.getAdmin(id);
+    public String getFullName() {
+        return fullName;
     }
 
-    @Operation(summary = "Tạo tài khoản người dùng mới")
-    @PostMapping
-    public ResponseEntity<UserResponse> create(@Valid @RequestBody AdminCreateUserRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createAdmin(request));
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
     }
 
-    @Operation(summary = "Cập nhật thông tin người dùng")
-    @PutMapping("/{id}")
-    public UserResponse update(@AuthenticationPrincipal AuthenticatedUser actor,
-                               @PathVariable UUID id,
-                               @Valid @RequestBody AdminUpdateUserRequest request) {
-        return userService.updateAdmin(actor.id(), id, request);
+    public String getPhone() {
+        return phone;
     }
 
-    @Operation(summary = "Khoá tài khoản (lý do tuỳ chọn, gửi email cho người dùng)")
-    @PatchMapping("/{id}/lock")
-    public ResponseEntity<Void> lock(@AuthenticationPrincipal AuthenticatedUser actor,
-                                     @PathVariable UUID id,
-                                     @RequestBody(required = false) @Valid AdminLockRequest request) {
-        userService.lockAccount(actor.id(), id, request);
-        return ResponseEntity.noContent().build();
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
-    @Operation(summary = "Mở khoá tài khoản")
-    @PatchMapping("/{id}/unlock")
-    public ResponseEntity<Void> unlock(@PathVariable UUID id) {
-        userService.unlockAccount(id);
-        return ResponseEntity.noContent().build();
+    public String getAvatarUrl() {
+        return avatarUrl;
     }
 
-    @Operation(summary = "Xoá tài khoản")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal AuthenticatedUser actor,
-                                       @PathVariable UUID id) {
-        userService.delete(actor.id(), id);
-        return ResponseEntity.noContent().build();
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(UserStatus status) {
+        this.status = status;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    public String getLockReason() {
+        return lockReason;
+    }
+
+    public void setLockReason(String lockReason) {
+        this.lockReason = lockReason;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    public void setEmailVerifiedAt(Instant emailVerifiedAt) {
+        this.emailVerifiedAt = emailVerifiedAt;
+    }
+
+    public String getEmailVerifyTokenHash() {
+        return emailVerifyTokenHash;
+    }
+
+    public void setEmailVerifyTokenHash(String emailVerifyTokenHash) {
+        this.emailVerifyTokenHash = emailVerifyTokenHash;
+    }
+
+    public Instant getEmailVerifyTokenExpiresAt() {
+        return emailVerifyTokenExpiresAt;
+    }
+
+    public void setEmailVerifyTokenExpiresAt(Instant emailVerifyTokenExpiresAt) {
+        this.emailVerifyTokenExpiresAt = emailVerifyTokenExpiresAt;
+    }
+
+    public String getPasswordResetTokenHash() {
+        return passwordResetTokenHash;
+    }
+
+    public void setPasswordResetTokenHash(String passwordResetTokenHash) {
+        this.passwordResetTokenHash = passwordResetTokenHash;
+    }
+
+    public Instant getPasswordResetTokenExpiresAt() {
+        return passwordResetTokenExpiresAt;
+    }
+
+    public void setPasswordResetTokenExpiresAt(Instant passwordResetTokenExpiresAt) {
+        this.passwordResetTokenExpiresAt = passwordResetTokenExpiresAt;
+    }
+
+    public Instant getLastActiveAt() {
+        return lastActiveAt;
+    }
+
+    public void setLastActiveAt(Instant lastActiveAt) {
+        this.lastActiveAt = lastActiveAt;
+    }
+
+    public java.math.BigDecimal getTotalSpent() {
+        return totalSpent == null ? java.math.BigDecimal.ZERO : totalSpent;
+    }
+
+    public void setTotalSpent(java.math.BigDecimal totalSpent) {
+        this.totalSpent = totalSpent == null ? java.math.BigDecimal.ZERO : totalSpent;
+    }
+
+    public MemberLevel getMemberLevel() {
+        return memberLevel == null ? MemberLevel.BRONZE : memberLevel;
+    }
+
+    public void setMemberLevel(MemberLevel memberLevel) {
+        this.memberLevel = memberLevel == null ? MemberLevel.BRONZE : memberLevel;
+    }
+
+    public Instant getLevelUpdatedAt() {
+        return levelUpdatedAt;
+    }
+
+    public void setLevelUpdatedAt(Instant levelUpdatedAt) {
+        this.levelUpdatedAt = levelUpdatedAt;
+    }
+
+    public Set<Role> getRoles() {
+        return roles;
+    }
+
+    public void setRoles(Set<Role> roles) {
+        this.roles = roles;
+    }
+
+    public List<String> getPreferredCategories() {
+        return preferredCategories == null ? new ArrayList<>() : preferredCategories;
+    }
+
+    public void setPreferredCategories(List<String> preferredCategories) {
+        this.preferredCategories = preferredCategories == null ? new ArrayList<>() : preferredCategories;
+    }
+
+    public List<String> getInterestedSkills() {
+        return interestedSkills == null ? new ArrayList<>() : interestedSkills;
+    }
+
+    public void setInterestedSkills(List<String> interestedSkills) {
+        this.interestedSkills = interestedSkills == null ? new ArrayList<>() : interestedSkills;
+    }
+
+    public String getReadingLevel() {
+        return readingLevel;
+    }
+
+    public void setReadingLevel(String readingLevel) {
+        this.readingLevel = readingLevel;
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public void setBio(String bio) {
+        this.bio = bio;
     }
 }

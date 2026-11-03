@@ -2,7 +2,6 @@ package com.bookstore.config;
 
 import com.bookstore.auth.JwtTokenService;
 import com.bookstore.common.security.AuthenticatedUser;
-import com.bookstore.user.User;
 import com.bookstore.user.UserPresenceService;
 import com.bookstore.user.UserRepository;
 import com.bookstore.user.UserStatus;

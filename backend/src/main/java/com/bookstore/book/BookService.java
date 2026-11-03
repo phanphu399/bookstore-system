@@ -24,7 +24,6 @@ import com.bookstore.publisher.PublisherRepository;
 import com.bookstore.common.util.Slugs;
 import com.bookstore.review.ReviewRepository;
 import com.bookstore.review.ReviewStatus;
-import com.bookstore.user.User;
 import com.bookstore.user.UserRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;

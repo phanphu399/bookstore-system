@@ -1,7 +1,6 @@
 package com.bookstore.user.dto;
 
 import com.bookstore.user.MemberLevel;
-import com.bookstore.user.User;
 import com.bookstore.user.UserStatus;
 
 import java.math.BigDecimal;

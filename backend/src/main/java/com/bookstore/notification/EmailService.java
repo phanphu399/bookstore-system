@@ -5,7 +5,6 @@ import com.bookstore.order.Order;
 import com.bookstore.order.OrderItem;
 import com.bookstore.order.OrderStatus;
 import com.bookstore.order.PaymentMethod;
-import com.bookstore.user.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

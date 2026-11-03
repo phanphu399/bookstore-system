@@ -1,7 +1,6 @@
 package com.bookstore.cart;
 
 import com.bookstore.common.domain.BaseEntity;
-import com.bookstore.user.User;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;

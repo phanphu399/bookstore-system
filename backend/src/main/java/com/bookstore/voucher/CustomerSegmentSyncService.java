@@ -1,6 +1,5 @@
 package com.bookstore.voucher;
 
-import com.bookstore.user.User;
 import com.bookstore.user.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,0 +1,57 @@
+name: bookstore-infra
+
+networks:
+  bookstore-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  qdrant_storage:
+    driver: local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bookstore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - bookstore-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  qdrant:
+    # Version pin khớp qdrant-client 1.14.1 (tránh cảnh báo compatibility với latest)
+    image: qdrant/qdrant:v1.14.1
+    container_name: bookstore-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__STORAGE__STORAGE_PATH: /qdrant/storage
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    ports:
+      - "${QDRANT_HTTP_PORT:-6333}:6333"   # REST
+      - "${QDRANT_GRPC_PORT:-6334}:6334"   # gRPC
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    networks:
+      - bookstore-net
+    healthcheck:
+      # /bin/sh của image là dash (không hỗ trợ /dev/tcp) → gọi bash -c
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s

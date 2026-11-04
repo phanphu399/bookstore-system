@@ -1,0 +1,15 @@
+# =====================================================================
+#  Caddy tùy biến cho AI Bookstore.
+#  Image chính thức `caddy:2-alpine` KHÔNG có module rate_limit, nên phải build
+#  lại Caddy kèm plugin bằng xcaddy (multi-stage, artifact cuối vẫn là alpine gọn).
+#
+#  Dùng bởi infra/docker-compose.prod.yml (service `caddy`).
+#  Chỉ chứa module: github.com/mholt/caddy-ratelimit
+# =====================================================================
+
+FROM caddy:2-builder AS builder
+RUN xcaddy build \
+    --with github.com/mholt/caddy-ratelimit
+
+FROM caddy:2-alpine
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

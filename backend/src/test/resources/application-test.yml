@@ -1,0 +1,72 @@
+# Profile test cho integration tests (Testcontainers PostgreSQL 16).
+# Datasource được cung cấp động qua AbstractIntegrationTest (@DynamicPropertySource).
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  main:
+    # Cho phép restart context trong test
+    allow-bean-definition-overriding: true
+
+# Không gọi Qdrant trong test
+qdrant:
+  enabled: false
+  init-on-startup: false
+
+# Worker chạy thủ công trong test (không nền)
+vector:
+  sync:
+    enabled: false
+    base-retry-seconds: 0
+  # Mô tả sách: tắt lịch nền trong test, gọi BookDescriptionIndexer.processDue() thủ công
+  book-description-sync:
+    enabled: false
+
+jwt:
+  secret: test-only-jwt-secret-0123456789abcdefghijklmnop
+  access-ttl-minutes: 15
+  refresh-ttl-days: 7
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  # Ghi nhật ký tìm kiếm đồng bộ trong test: test kiểm tra bảng search_logs ngay sau
+  # request, ghi nền (async) sẽ làm test rải rác.
+  search-log:
+    async: false
+  document:
+    # Lưu vào target của test, tránh xả file vào workspace
+    storage-root: target/test-documents
+    max-file-size-bytes: 1048576
+    min-meaningful-chars: 10
+  # Gửi email đồng bộ để mailbox đọc được ngay sau request (async sẽ gây test rải rác).
+  mail:
+    async: false
+  # Tắt scheduler tự huỷ đơn CK quá hạn khi test.
+  guest-checkout:
+    expire:
+      enabled: false
+
+ai:
+  llm:
+    provider: fake
+  embedding:
+    provider: fake
+  rag:
+    top-k: 4
+    score-threshold: 0.0
+    chunk-size: 200
+    chunk-overlap: 20
+    max-context-chars: 2000
+    embedding-timeout-seconds: 30
+
+logging:
+  level:
+    root: WARN
+    com.bookstore: INFO
+    org.testcontainers: WARN

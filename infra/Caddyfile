@@ -1,0 +1,99 @@
+# =====================================================================
+#  Caddyfile — reverse proxy cho AI Bookstore (production)
+#  - Phục vụ build frontend (tĩnh) từ /srv/www (React SPA)
+#  - Proxy /api/* (và swagger/actuator) tới backend container
+#  - Rate limit theo IP bằng plugin mholt/caddy-ratelimit
+#    (image phải build từ infra/Dockerfile.caddy — image gốc không có module này)
+#  - Tự động cấp/gia hạn chứng chỉ HTTPS (Let's Encrypt)
+#  DOMAIN + ACME_EMAIL được nhét từ compose (environment).
+# =====================================================================
+
+{$DOMAIN} {
+    encode zstd gzip
+
+    # Giới hạn kích thước request body (PDF upload tối đa 20MB + overhead multipart).
+    request_body {
+        max_size 25MB
+    }
+
+    # Header bảo mật cơ bản cho SPA + ẩn banner server.
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+
+    # -----------------------------------------------------------------
+    #  Rate limit (sliding window, key = IP client, có gộp prefix IPv6 /64).
+    #  Chỉ là lớp chắn flood thô ở biên; backend đã có rate limit nghiệp vụ
+    #  riêng (AI theo user, đăng nhập, đặt hàng khách vãng lai). Ngưỡng đặt
+    #  rộng vì nhiều khách thật dùng chung một IP (NAT/quán net).
+    # =====================================================================
+    rate_limit {
+        # Đặt hàng khách vãng lai — backend đã có 10/giờ, 30/ngày theo IP.
+        zone guest_checkout {
+            match {
+                path /api/orders/guest
+            }
+            key         {remote_host}
+            events      60
+            window      1m
+            ipv6_prefix 64
+        }
+        # Xác thực (đăng nhập/OTP/đổi mật khẩu) — chặn brute-force / spam OTP.
+        zone auth {
+            match {
+                path /api/auth/*
+            }
+            key         {remote_host}
+            events      40
+            window      1m
+            ipv6_prefix 64
+        }
+        # AI (chi phí LLM) — chặn flood thô; backend đã giới hạn theo user.
+        zone ai {
+            match {
+                path /api/ai/*
+            }
+            key         {remote_host}
+            events      120
+            window      1m
+        }
+        # Chốt chặn cuối cho toàn bộ API.
+        zone api {
+            match {
+                path /api/*
+            }
+            key         {remote_host}
+            events      1200
+            window      1m
+        }
+    }
+
+    # ---- API → Spring Boot container ----
+    handle /api/* {
+        reverse_proxy backend:8081 {
+            transport http {
+                dial_timeout            5s
+                response_header_timeout 60s
+            }
+        }
+    }
+    handle /v3/api-docs/* {
+        reverse_proxy backend:8081
+    }
+    handle /swagger-ui/* {
+        reverse_proxy backend:8081
+    }
+    handle /actuator/* {
+        reverse_proxy backend:8081
+    }
+
+    # ---- SPA tĩnh (build frontend) + fallback index.html ----
+    handle {
+        root * /srv/www
+        try_files {path} /index.html
+        file_server
+    }
+}

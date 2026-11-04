@@ -1,0 +1,23 @@
+# =====================================================================
+#  AI Bookstore — backend Dockerfile NHANH (copy jar đã build sẵn)
+#  Dùng khi bạn đã build jar local xong:
+#     .\mvnw.cmd -B -DskipTests package            (Windows)
+#     ./mvnw -B -DskipTests package                (Linux)
+#  rồi:
+#     docker build -f Dockerfile.jar -t bookstore-backend .
+#  Không cần tải Maven/dependency bên trong Docker -> build < 1 phút.
+# =====================================================================
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+
+RUN useradd --create-home --uid 1000 appuser
+
+COPY target/bookstore-backend-0.1.0-SNAPSHOT.jar app.jar
+RUN chown appuser:appuser /app/app.jar
+
+USER appuser
+EXPOSE 8081
+
+ENV SPRING_PROFILES_ACTIVE=docker
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

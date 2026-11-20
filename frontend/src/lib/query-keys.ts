@@ -35,6 +35,8 @@ export const queryKeys = {
   addresses: ['me', 'addresses'] as const,
   myOrders: (params: PageParams) => ['orders', 'me', params] as const,
   myOrder: (id: string) => ['orders', 'me', id] as const,
+  /** Tra cứu đơn công khai bằng mã đơn — dùng lại được cả khi reload trang thành công. */
+  trackedOrder: (orderNumber: string) => ['orders', 'track', orderNumber] as const,
   adminOrders: (params: OrderListQuery) => ['orders', 'admin', params] as const,
   adminOrder: (id: string) => ['orders', 'admin', id] as const,
   /** Ghi chÃº ná»™i bá»™ theo Ä‘Æ¡n â€” tÃ¡ch khá»i chi tiáº¿t Ä‘Æ¡n vÃ¬ Ä‘Æ°á»£c táº£i/lÃ m má»›i riÃªng. */

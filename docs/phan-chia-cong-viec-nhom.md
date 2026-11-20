@@ -1,125 +1,190 @@
-# KẾ HOẠCH PHÂN CHIA CÔNG VIỆC NHÓM (3 THÀNH VIÊN FULLSTACK)
-**Dự án:** Smart Bookstore Platform (Spring Boot + React/Next.js + Qdrant AI)  
-**Mô hình áp dụng:** Feature Squad / Vertical Slice (Mỗi thành viên phụ trách trọn gói từ Database -> Backend API -> Frontend UI & Admin -> Tích hợp).
+# KẾ HOẠCH PHÂN CHIA CÔNG VIỆC VÀ QUY TRÌNH QUẢN TRỊ DỰ ÁN
+**Học phần:** Niên luận Ngành Kỹ thuật Phần mềm (CT250E)  
+**Đơn vị:** Khoa Công nghệ Phần mềm – Trường CNTT&TT – Đại học Cần Thơ  
+**Dự án:** Hệ thống Bán sách Trực tuyến Tích hợp Trí tuệ Nhân tạo (Smart Bookstore Platform)  
+**GVHD:** TS. Võ Huỳnh Trâm | **Quy mô nhóm:** 3 thành viên
 
 ---
 
-## 🎯 NGUYÊN TẮC PHÂN CHIA
-1. **Cân bằng tải:** Cả 3 thành viên đều làm Fullstack (có Backend, Frontend, Admin Dashboard).
-2. **Không giẫm chân lên nhau:** Mỗi người sở hữu các domain/package độc lập.
-3. **Giá trị báo cáo đồ án:** Mỗi thành viên đều có "vũ khí sắc bén" riêng để trả lời phản biện trước Giảng viên khó tính.
+## 1. NGUYÊN TẮC TỔ CHỨC VÀ PHÂN CHIA CÔNG VIỆC
+
+1. **Cân bằng tải:** Cả 3 thành viên đều tham gia phát triển đầy đủ các tầng: Cơ sở dữ liệu, API Backend, Giao diện Frontend/Admin và Hồ sơ tài liệu kỹ thuật.
+2. **Ranh giới rõ ràng:** Mỗi thành viên quản lý các domain/package độc lập, tránh chồng chéo mã nguồn và hạn chế xung đột (merge conflicts).
+3. **Chiến lược tích hợp tuần tự (Backend-First):**
+   - **Giai đoạn 1:** Triển khai và tích hợp Backend theo chuỗi liên thông dữ liệu (Module 1 $\rightarrow$ Module 2 $\rightarrow$ Module 3), kiểm thử API thông suốt qua Postman/Swagger.
+   - **Giai đoạn 2:** Triển khai và ghép nối Frontend tương ứng với các API đã kiểm thử hoàn chỉnh.
+4. **Phân bổ tài liệu theo biểu mẫu của Khoa:** Phân chia đều 5 bộ hồ sơ tài liệu học thuật theo tiến độ 13 tuần của GVHD.
 
 ---
+
+## 2. BẢNG PHÂN CHIA TRÁCH NHIỆM THEO 3 MODULE
 
 ```
-                        KIẾN TRÚC PHÂN CHIA THEO MODULE
+                          MÔ HÌNH PHÂN HỆ NGHIỆP VỤ
 ┌─────────────────────────────────┬─────────────────────────────────┬─────────────────────────────────┐
-│     MODULE 1: NỀN TẢNG & CRM    │   MODULE 2: COMMERCE & PAYMENT  │   MODULE 3: AI, SEARCH & OPS    │
-│  (Auth, User, CMS, Thông báo)   │ (Catalog, Giỏ hàng, Đơn, Voucher)│ (RAG, Vector, Đánh giá, DevOps) │
+│  MODULE 1: NỀN TẢNG, BẢO MẬT    │   MODULE 2: THƯƠNG MẠI ĐIỆN TỬ  │  MODULE 3: AI RAG, TÌM KIẾM     │
+│       VÀ QUẢN TRỊ NỘI DUNG      │       VÀ CỔNG THANH TOÁN        │     VÀ HẠ TẦNG HỆ THỐNG         │
 └─────────────────────────────────┴─────────────────────────────────┴─────────────────────────────────┘
 ```
 
----
-
-## 👤 THÀNH VIÊN 1: MODULE NỀN TẢNG, KHÁCH HÀNG & QUẢN TRỊ NỘI DUNG (PLATFORM & CRM)
-> **Trọng tâm kỹ thuật:** Bảo mật hệ thống, cơ chế xác thực JWT/OAuth2, chống tấn công brute-force, phân quyền và quản lý người dùng.
-
-### 1. Trách nhiệm Backend (Spring Boot)
-* **`auth`**: Đăng ký, đăng nhập tài khoản, xác thực JWT, cơ chế Refresh Token, phân quyền đa cấp (`ROLE_ADMIN`, `ROLE_CUSTOMER`), quên mật khẩu, gửi email kích hoạt.
-* **`user` & `address`**: Quản lý thông tin hồ sơ cá nhân (Profile), đổi mật khẩu, sổ địa chỉ nhận hàng (`UserAddress`).
-* **`admin` (phần User)**: Khóa/mở tài khoản, danh sách người dùng, gán quyền quản trị.
-* **`audit`**: Hệ thống Audit log ghi lại lịch sử thao tác của Admin và người dùng, bảo mật API headers.
-* **`cms` & `banner`**: API quản lý banner slider trang chủ, tin tức, bài viết, trang chính sách tĩnh.
-* **`notification`**: Hệ thống thông báo đẩy (Notifications) và template email giao dịch.
-
-### 2. Trách nhiệm Frontend (React / TypeScript)
-* **`features/auth`**: Màn hình Đăng nhập, Đăng ký, Quên mật khẩu, Modal xác thực nhanh.
-* **`features/address`**: Giao diện quản lý sổ địa chỉ giao hàng, đặt làm mặc định.
-* **`features/cms`**: Component Banner Slider trang chủ, trang chi tiết bài viết, các trang chính sách.
-* **`features/notifications`**: Chuông thông báo góc trên Header, danh sách thông báo đã đọc/chưa đọc.
-* **`features/admin`**: Màn hình quản lý danh sách Users, quản lý Banners CMS, xem Audit Logs.
-
-### 3. Trách nhiệm kiêm nhiệm: Tech Lead Backend
-* Xây dựng khung chuẩn Backend (Base Entity, Global Exception Handler, chuẩn hóa format response API).
-
-### 4. Điểm nhấn khi báo cáo Giảng viên
-* Cơ chế bảo mật JWT + Spring Security, chống brute-force và rò rỉ secret key.
-* Kiến trúc phân quyền và quản lý tài nguyên nhất quán.
+### 👤 THÀNH VIÊN 1: Phân hệ Nền tảng, Xác thực & Quản trị Nội dung (Platform, Security & CRM)
+* **Backend (`backend/src/main/java/com/bookstore/`):**
+  * `auth`: Xác thực người dùng, JWT, Refresh Token, Google OAuth2, đăng ký, kích hoạt tài khoản qua Email, đổi và khôi phục mật khẩu.
+  * `user`, `address`: Quản lý hồ sơ cá nhân (Profile), đổi avatar, quản lý sổ địa chỉ giao hàng (`UserAddress`).
+  * `admin` (quản trị tài khoản), `audit`: Danh sách tài khoản, khóa/mở user, phân quyền (`ROLE_ADMIN`, `ROLE_CUSTOMER`), ghi nhận nhật ký hệ thống (Audit Log), cấu hình bảo mật Security Headers.
+  * `cms`, `banner`: Quản trị banner slider trang chủ, bài viết tin tức và các trang chính sách.
+  * `notification`: Hệ thống lưu trữ và đẩy thông báo cho người dùng, gửi email giao dịch tự động.
+* **Frontend (`frontend/src/features/`):**
+  * `auth`: Màn hình Đăng nhập, Đăng ký, Quên mật khẩu, modal xác thực nhanh (Quick Auth Modal).
+  * `address`: Màn hình quản lý danh sách địa chỉ nhận hàng cá nhân, gán địa chỉ mặc định.
+  * `cms`: Component Slider Banner động trang chủ, trang chi tiết tin tức, trang chính sách.
+  * `notifications`: Khối chuông thông báo trên Header, dropdown danh sách thông báo.
+  * `admin`: Trang quản trị danh sách người dùng, quản trị banner truyền thông và bảng tra cứu Audit Log.
+* **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
+  * **Kế hoạch & Cấu hình (`Kehoach.pdf`):** Soạn thảo Mục 1 (Cơ cấu tổ chức nhóm, phân công nhiệm vụ) và Mục 4 (Quản lý cấu hình phần mềm Git/GitHub, branching policy).
+  * **Thiết kế Kiến trúc & Dữ liệu (`Mauthietke.doc` & `BaoCao.docx` - Chương 2):** Xây dựng sơ đồ kiến trúc hệ thống tổng thể (Architecture Diagram), sơ đồ lớp (Class Diagram) và mô hình dữ liệu quan hệ (ERD/MCD).
+  * **Đặc tả & Test Cases Module 1 (`MauDacta.doc` & `Cactruonghopkiemthu.doc`):** Đặc tả ca sử dụng (Use Cases) cho Auth, User, CMS; lập bảng test cases kiểm thử bảo mật, phân quyền và xác thực JWT.
 
 ---
 
-## 👤 THÀNH VIÊN 2: MODULE THƯƠNG MẠI ĐIỆN TỬ, GIỎ HÀNG & THANH TOÁN (E-COMMERCE CORE)
-> **Trọng tâm kỹ thuật:** Tính toàn vẹn dữ liệu (ACID Transaction), xử lý concurrency (đặt hàng cùng lúc), tính toán khuyến mãi phức tạp và tích hợp cổng thanh toán.
-
-### 1. Trách nhiệm Backend (Spring Boot)
-* **`book`, `category`, `author`, `publisher`**: Quản lý danh mục sách, thể loại, tác giả, NXB, bộ lọc đa tiêu chí (giá, thể loại, tình trạng).
-* **`imports`**: Tính năng nhập sách hàng loạt (Excel/CSV/Batch) cho Admin.
-* **`cart`**: Quản lý giỏ hàng cho cả khách vãng lai (Guest) và người dùng đăng nhập, tính giá tức thời.
-* **`order`**: Quy trình tạo đơn hàng, trừ tồn kho an toàn (tránh overselling), tracking trạng thái đơn hàng (Chờ xác nhận -> Đang giao -> Đã giao -> Hủy).
-* **`voucher`**: Hệ thống mã giảm giá, voucher freeship, phân hạng thành viên (Member Levels).
-* **Cổng thanh toán**: Tích hợp thanh toán trực tuyến (VNPay / Sacombank QR / COD) và webhook IPN callback.
-
-### 2. Trách nhiệm Frontend (React / TypeScript)
-* **`features/books`**: Trang danh sách sách + thanh filter đa năng, trang chi tiết sách (`BookDetail`).
-* **`features/cart`**: Trang Giỏ hàng tương tác realtime, cập nhật số lượng, mini-cart trên header.
-* **`features/orders`**: Trang Checkout thanh toán (chọn địa chỉ, chọn cổng thanh toán), trang Chi tiết đơn hàng, in hóa đơn (`OrderPrintDocuments`).
-* **`features/vouchers`**: Ví voucher, áp dụng mã giảm giá khi thanh toán.
-* **`features/admin`**: Màn hình Quản lý kho sách, Quản lý đơn hàng (đổi trạng thái đơn), Quản lý mã giảm giá Voucher.
-
-### 3. Trách nhiệm kiêm nhiệm: Design System Lead Frontend
-* Setup theme màu, typography, responsive layout và các reusable components dùng chung (Button, Input, Table, Modal).
-
-### 4. Điểm nhấn khi báo cáo Giảng viên
-* Xử lý giao dịch đơn hàng không bị race condition, rollback khi thanh toán lỗi.
-* Logic tính giá, chiết khấu voucher và phân hạng thành viên chính xác tuyệt đối.
+### 👤 THÀNH VIÊN 2: Phân hệ Thương mại điện tử & Cổng thanh toán (E-Commerce Core)
+* **Backend (`backend/src/main/java/com/bookstore/`):**
+  * `book`, `category`, `author`, `publisher`: Quản lý danh mục sách, thể loại, tác giả, nhà xuất bản; xử lý lọc đa tiêu chí (giá, thể loại, tác giả, tồn kho) và phân trang nâng cao.
+  * `imports`: Tính năng import danh mục sách hàng loạt từ file Excel/CSV cho Quản trị viên.
+  * `cart`: Quản lý giỏ hàng cho cả khách vãng lai (Guest) lẫn tài khoản đã đăng nhập; tự động gộp giỏ hàng khi đăng nhập.
+  * `order`: Luồng tạo đơn hàng giao dịch an toàn (ACID transaction), trừ tồn kho có kiểm soát tranh chấp (concurrency control) chống overselling, quản lý trạng thái đơn hàng.
+  * `voucher`: Hệ thống mã giảm giá, voucher freeship, phân hạng thành viên (Member levels).
+  * Tích hợp cổng thanh toán trực tuyến (VNPay, Sacombank QR, COD) và xử lý IPN callback tự động.
+* **Frontend (`frontend/src/features/`):**
+  * `books`: Trang danh sách sản phẩm kèm thanh lọc thuộc tính nâng cao, trang chi tiết sách (`BookDetail`).
+  * `cart`: Trang giỏ hàng tương tác realtime, cập nhật số lượng có debounce, mini-cart trên header.
+  * `orders`: Trang thanh toán (Checkout), trang chi tiết đơn hàng, tra cứu tiến trình đơn và in hóa đơn (`OrderPrintDocuments`).
+  * `vouchers`: Trang ví voucher cá nhân, chức năng nhập/chọn mã giảm giá tại trang Checkout.
+  * `admin`: Trang quản lý kho sách (thêm/sửa, import Excel), quản lý đơn hàng (chuyển trạng thái giao vận) và quản lý chương trình khuyến mãi.
+* **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
+  * **Quản lý Rủi ro & Chuẩn chất lượng (`Kehoach.pdf`):** Soạn thảo Mục 2 (Quy định chất lượng, coding convention, format API) và Mục 3 (Bảng quản lý rủi ro nghiệp vụ giao dịch, thanh toán).
+  * **Đặc tả Yêu cầu Nghiệp vụ (`MauDacta.doc` & `BaoCao.docx` - Chương 1):** Soạn thảo Mô tả bài toán, phân tích yêu cầu chức năng/phi chức năng sàn thương mại điện tử; viết Use Case Specifications cho luồng mua hàng và thanh toán.
+  * **Thiết kế Giao diện & Test Cases Module 2 (`Mauthietke.doc` & `Cactruonghopkiemthu.doc`):** Xây dựng Wireframe/Mockup giao diện người dùng; lập bảng test cases kiểm thử Giỏ hàng, Đặt hàng, Trừ tồn kho và Cổng thanh toán.
 
 ---
 
-## 👤 THÀNH VIÊN 3: MODULE AI TƯ VẤN, TÌM KIẾM NGỮ NGHĨA & HẠ TẦNG (AI, SEARCH & DEVOPS)
-> **Trọng tâm kỹ thuật:** Trí tuệ nhân tạo RAG (Retrieval-Augmented Generation), Vector Database Qdrant, đo kiểm hiệu năng chịu tải (Load Testing) và đóng gói hệ thống.
-
-### 1. Trách nhiệm Backend & Hạ tầng
-* **`ai`, `embedding`, `semantic`, `vector`, `document`**:
-  * Trích xuất nội dung sách, sinh vector embedding.
-  * Tích hợp cơ sở dữ liệu vector **Qdrant** phục vụ tìm kiếm ngữ nghĩa (Semantic Search).
-  * Xây dựng Agent / RAG Pipeline trả lời câu hỏi và tư vấn sách thông minh.
-* **`review`**: Hệ thống đánh giá sao, bình luận sách, cơ chế kiểm duyệt nội dung.
-* **`favorite`**: Chức năng lưu sách yêu thích (Wishlist) và gợi ý sách tương tự.
-* **`report` & `admin/DashboardService`**: Tính toán số liệu thống kê, doanh thu theo ngày/tháng, top sách bán chạy.
-* **`infra` & `loadtest`**:
-  * Viết `docker-compose.yml`, proxy Caddy chạy trọn gói các service.
-  * Kịch bản kiểm thử tải bằng **k6** (`k6-loadtest.js`) giả lập lượng lớn user mua hàng và chat AI cùng lúc.
-
-### 2. Trách nhiệm Frontend (React / TypeScript)
-* **`features/ai`**: Widget Chatbot tư vấn sách AI góc màn hình, thanh tìm kiếm ngữ nghĩa thông minh (`SmartSearch`).
-* **`features/reviews`**: Component hiển thị đánh giá sao, form viết bình luận kèm kiểm tra đã mua hàng.
-* **`features/favorites`**: Trang danh sách sản phẩm yêu thích (Wishlist).
-* **`features/admin`**: Dashboard biểu đồ doanh thu trực quan (Charts), trang cấu hình AI (Prompt/Model settings).
-* **`features/architecture-visualizer`**: Giao diện trực quan hóa kiến trúc hệ thống (nếu có).
-
-### 3. Trách nhiệm kiêm nhiệm: DevOps & QA Lead
-* Đảm bảo môi trường chạy local thông qua Docker dễ dàng cho cả 3 người, chịu trách nhiệm tài liệu kỹ thuật (`docs`).
-
-### 4. Điểm nhấn khi báo cáo Giảng viên
-* Khả năng làm chủ công nghệ AI mới nhất (RAG + Qdrant), không chỉ gọi API thông thường mà có đo lường relevance/ranking.
-* Bằng chứng thực nghiệm tải hệ thống bằng k6, chứng minh hệ thống chạy ổn định và chịu tải tốt.
+### 👤 THÀNH VIÊN 3: Phân hệ AI Tư vấn, Tìm kiếm Ngữ nghĩa & Hạ tầng Hệ thống (AI, Search & DevOps)
+* **Backend & Hạ tầng (`backend/src/main/java/com/bookstore/`, `infra/`, `loadtest/`):**
+  * `ai`, `embedding`, `semantic`, `vector`, `document`: Pipeline trích xuất nội dung sách, sinh vector embedding, kết nối **Qdrant Vector DB**, xây dựng RAG Chatbot tư vấn sách và tìm kiếm ngữ nghĩa (Semantic Search).
+  * `review`: Hệ thống đánh giá sao, bình luận sách (kiểm tra điều kiện đã mua hàng) và kiểm duyệt đánh giá.
+  * `favorite`: Chức năng danh sách yêu thích (Wishlist) và thuật toán gợi ý sách liên quan.
+  * `report`, `admin/DashboardService`: Xử lý số liệu thống kê doanh thu, biểu đồ phân tích kinh doanh.
+  * `infra`, `loadtest`: Cấu hình Docker, Docker-compose, proxy Caddy; kịch bản kiểm thử hiệu năng chịu tải hệ thống bằng k6 (`k6-loadtest.js`).
+* **Frontend (`frontend/src/features/`):**
+  * `ai`: Widget Chatbot AI tư vấn nổi góc màn hình (câu trả lời stream, thẻ sách gợi ý có liên kết), thanh tìm kiếm thông minh (`SmartSearch`).
+  * `reviews`: Khối đánh giá sao, biểu đồ phân bổ sao, form gửi nhận xét tại trang chi tiết sách.
+  * `favorites`: Trang danh sách sản phẩm yêu thích (Wishlist).
+  * `admin`: Dashboard trực quan hóa biểu đồ doanh thu và màn hình cấu hình tham số AI (Prompt/Model).
+  * `architecture-visualizer`: Màn hình trực quan hóa kiến trúc hệ thống phục vụ demo.
+* **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
+  * **Thiết kế Chức năng AI & Hạ tầng (`Mauthietke.doc` & `BaoCao.docx` - Chương 2):** Thiết kế chi tiết pipeline AI RAG, cơ chế Vector Search trên Qdrant; soạn thảo phụ lục hướng dẫn triển khai hệ thống bằng Docker.
+  * **Kiểm thử Tải & Đo lường AI (`Cactruonghopkiemthu.doc` & `BaoCao.docx` - Chương 3):** Lập test cases cho Chatbot AI, đo lường độ chính xác (Precision/Recall); lập báo cáo kiểm thử tải k6 (RPS, Latency).
+  * **Tổng hợp Quyển Báo cáo Niên luận (`BaoCao.docx`):** Chịu trách nhiệm chuẩn hóa định dạng văn bản (Times New Roman 13, lề, dãn dòng 1.2), tổng hợp Phần Mở đầu, Chương 3 và Phần Kết luận.
 
 ---
 
-## 📋 MA TRẬN ĐỐI CHIẾU CÂN BẰNG CÔNG VIỆC
+## 3. MA TRẬN PHÂN CHIA HỒ SƠ TÀI LIỆU (THEO TIẾN ĐỘ 13 TUẦN CỦA GVHD)
 
-| Tiêu chí so sánh | Thành viên 1 | Thành viên 2 | Thành viên 3 |
-| :--- | :--- | :--- | :--- |
-| **Phạm vi** | Fullstack (BE + FE + Admin) | Fullstack (BE + FE + Admin) | Fullstack (BE + FE + Admin) |
-| **Backend Core** | Security, JWT, Filter Chain, Audit | Cart/Order Logic, Payment, Concurrency | AI Pipeline, Vector DB, Analytics API |
-| **Frontend Core** | Auth forms, User Profile, CMS, Notify | Shopping flow, Checkout, Filter Books | AI Chat widget, Charts, Reviews |
-| **Kỹ năng chuyên sâu** | Bảo mật & Kiến trúc nền tảng | Nghiệp vụ E-Commerce & Giao dịch | AI/RAG Engineering & DevOps/Testing |
-| **Vũ khí khi bảo vệ** | Trình bày kiến trúc & bảo mật | Trình bày luồng bán hàng & thanh toán | Trình bày AI, Vector Search & Báo cáo tải |
+| Hồ sơ nộp GVHD | Hạn nộp theo kế hoạch | Thành viên 1 | Thành viên 2 | Thành viên 3 |
+| :--- | :--- | :--- | :--- | :--- |
+| **`Kehoach.pdf`** | Tuần 3 (Kế hoạch thực hiện) | Cơ cấu nhóm, Quản lý cấu hình Git | Quản lý chất lượng & Rủi ro | Kế hoạch kiểm thử & Hạ tầng |
+| **`MauDacta.doc`** | Tuần 4 (Phân tích yêu cầu) | Đặc tả Auth, User, CMS | Đặc tả Catalog, Cart, Order, Payment | Đặc tả AI Chatbot, Reviews, Thống kê |
+| **`Mauthietke.doc`** | Tuần 5 - 9 (Thiết kế hệ thống) | Sơ đồ Kiến trúc, Sơ đồ lớp, ERD/MCD | Thiết kế giao diện UI/UX (Mockups) | Thiết kế Pipeline AI RAG, Qdrant |
+| **`Cactruonghopkiemthu.doc`** | Tuần 10 (Kiểm thử phần mềm) | Test cases Xác thực, Phân quyền | Test cases Giỏ hàng, Đơn, Thanh toán | Test cases AI & Báo cáo tải k6 |
+| **`BaoCao.docx`** | Tuần 12 (Quyển báo cáo hoàn chỉnh) | Chương 2 (Kiến trúc & Cơ sở dữ liệu) | Chương 1 (Mô tả bài toán & Ca sử dụng) | Tổng hợp, Chương 3 (Kiểm thử) & Kết luận |
 
 ---
 
-## 🔄 QUY TRÌNH PUSH CODE VÀ REVIEW CHO TỪNG MODULE
-1. **Khởi tạo:** Nhánh `main` ban đầu chỉ chứa `README.md` và `.gitignore`.
-2. **Thành viên 1:** Tạo nhánh `feat/module-1-platform-auth` -> Đẩy phần code Auth, User, CMS -> Mở PR -> Nhóm review & merge vào `main`.
-3. **Thành viên 2:** `pull main` -> Tạo nhánh `feat/module-2-ecommerce-core` -> Đẩy phần Catalog, Cart, Order, Payment -> Mở PR -> Nhóm review & merge vào `main`.
-4. **Thành viên 3:** `pull main` -> Tạo nhánh `feat/module-3-ai-devops` -> Đẩy phần AI, Vector, Review, Docker, K6 -> Mở PR -> Nhóm review & merge vào `main`.
+## 4. CHIẾN LƯỢC TÍCH HỢP MÃ NGUỒN (BACKEND FIRST & KIỂM THỬ TUẦN TỰ)
+
+Do các phân hệ nghiệp vụ có tính liên thông dữ liệu chặt chẽ (Order cần User, AI/Review cần Book và Order), quy trình tích hợp mã nguồn được chia làm 2 giai đoạn:
+
+```
+GIAI ĐOẠN 1: TÍCH HỢP BACKEND & KIỂM THỬ API LIÊN THÔNG QUA POSTMAN
+┌─────────────────────────────────┐
+│ Nhánh main (Base Architecture)  │
+└─────────────────────────────────┘
+                 │
+                 ▼
+┌────────────────────────────────────────────────────────┐
+│ PR #1: Backend Module 1 (Auth, User, CMS, Notification)│ ──> Cung cấp {{accessToken}}, {{userId}}
+└────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+┌────────────────────────────────────────────────────────┐
+│ PR #2: Backend Module 2 (Catalog, Cart, Order, Payment)│ ──> Cung cấp {{bookId}}, {{orderId}}
+└────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+┌────────────────────────────────────────────────────────┐
+│ PR #3: Backend Module 3 (AI RAG, Reviews, DevOps, K6)  │ ──> Hoàn tất toàn bộ API hệ thống
+└────────────────────────────────────────────────────────┘
+                 │
+                 ▼ (Toàn bộ API đã kiểm thử thông suốt)
+
+GIAI ĐOẠN 2: TÍCH HỢP FRONTEND & GHÉP NỐI GIAO DIỆN
+┌────────────────────────────────────────────────────────┐
+│ PR #4: Frontend Module 1 (Auth, Address, CMS, Admin)   │
+└────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+┌────────────────────────────────────────────────────────┐
+│ PR #5: Frontend Module 2 (Catalog, Cart, Checkout)     │
+└────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+┌────────────────────────────────────────────────────────┐
+│ PR #6: Frontend Module 3 (AI Chatbot, Reviews, Charts) │
+└────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 5. QUY CHUẨN KIỂM THỬ POSTMAN TRƯỚC KHI TẠO PULL REQUEST (DEFINITION OF DONE)
+
+Mỗi thành viên khi hoàn thành Backend bắt buộc phải chạy kiểm thử API trên Postman và đính kèm bằng chứng (ảnh chụp kết quả kiểm thử) vào phần mô tả của Pull Request:
+
+### 🔹 Kịch bản kiểm thử của Thành viên 1:
+1. `POST /api/v1/auth/register`: Đăng ký tài khoản mới $\rightarrow$ Mã `200/201`.
+2. `POST /api/v1/auth/login`: Đăng nhập $\rightarrow$ Tự động lưu `{{accessToken}}` vào Postman Environment.
+3. `GET /api/v1/users/me`: Gọi với Bearer Token $\rightarrow$ Trả về đúng thông tin user.
+4. `POST /api/v1/user-addresses`: Thêm địa chỉ nhận hàng $\rightarrow$ Lưu `{{addressId}}`.
+5. `GET /api/v1/admin/users`: Đăng nhập Admin, tra cứu danh sách người dùng $\rightarrow$ Mã `200 OK`.
+
+### 🔹 Kịch bản kiểm thử của Thành viên 2 (kế thừa dữ liệu Module 1):
+1. `POST /api/v1/admin/books`: Đăng nhập Admin $\rightarrow$ Tạo sách mới $\rightarrow$ Lưu `{{bookId}}`.
+2. `GET /api/v1/books/{{bookId}}`: Lấy thông tin chi tiết cuốn sách vừa tạo.
+3. `POST /api/v1/cart/items`: Dùng Token Customer $\rightarrow$ Thêm `{{bookId}}` vào giỏ hàng.
+4. `POST /api/v1/orders`: Tạo đơn hàng từ giỏ hàng $\rightarrow$ Lưu `{{orderId}}`.
+5. `GET /api/v1/books/{{bookId}}`: Xác minh số lượng tồn kho đã giảm tương ứng (kiểm thử trừ kho an toàn).
+6. `POST /api/v1/payments/create-url`: Khởi tạo liên kết thanh toán online cho `{{orderId}}`.
+
+### 🔹 Kịch bản kiểm thử của Thành viên 3 (kế thừa dữ liệu Module 1 & 2):
+1. `POST /api/v1/admin/ai/vector-sync`: Đồng bộ dữ liệu `{{bookId}}` vào Qdrant Vector DB.
+2. `POST /api/v1/ai/advisor`: Gửi câu hỏi tư vấn liên quan đến `{{bookId}}` $\rightarrow$ Kiểm tra AI trích dẫn đúng sản phẩm.
+3. `POST /api/v1/books/{{bookId}}/reviews`:
+   - Gửi review từ tài khoản chưa mua $\rightarrow$ Bắt buộc trả về lỗi `400/403` (Validation).
+   - Gửi review từ tài khoản đã mua `{{orderId}}` $\rightarrow$ Thành công `200 OK`.
+4. `GET /api/v1/admin/dashboard/stats`: Kiểm tra doanh thu tổng đã cập nhật chính xác từ `{{orderId}}`.
+
+---
+
+## 6. NGUYÊN TẮC KỸ THUẬT PHỐI HỢP TRONG NHÓM
+
+1. **Quản lý Database Schema:** Tuyệt đối không chỉnh sửa cấu trúc bảng trực tiếp trên database. Mọi thay đổi phải thông qua file script migration chung tại `backend/src/main/resources/db/migration/`.
+2. **Chuẩn hóa API Contract:** Mọi phản hồi API đều phải tuân theo cấu trúc chuẩn:
+   ```json
+   {
+     "success": true,
+     "message": "Thông báo",
+     "data": { ... }
+   }
+   ```
+   Lỗi phát sinh phải được bắt tập trung qua `GlobalExceptionHandler`, không trả về stacktrace ra ngoài client.
+3. **Tái sử dụng Thành phần Giao diện:** Sử dụng các UI components dùng chung tại `frontend/src/features/shared/ui/` (Button, Input, Table, Modal, Card), không tự ý viết CSS rời rạc làm mất tính đồng nhất giao diện.
+4. **Quy tắc Nhánh và Code Review:** Nhánh `main` được bảo vệ, cấm commit trực tiếp. Mọi PR phải có ít nhất 1 thành viên khác trong nhóm review và bấm **Approve** trước khi gộp vào `main`.

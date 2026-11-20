@@ -573,10 +573,12 @@ public class OrderService {
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
         order.setUserId(userId);
-        // Chuyển khoản được xác nhận ngay khi đặt hàng; COD chờ shop xác nhận/giao hàng.
-        order.setStatus(paymentMethod == PaymentMethod.BANK_TRANSFER
+        // Chuyển khoản VietQR: giả lập xác nhận tức thì (demo) → bắt đầu ở CONFIRMED.
+        // COD và các phương thức khác: bắt đầu PENDING, chờ admin xác nhận.
+        OrderStatus initialStatus = (paymentMethod == PaymentMethod.BANK_TRANSFER)
                 ? OrderStatus.CONFIRMED
-                : OrderStatus.PENDING);
+                : OrderStatus.PENDING;
+        order.setStatus(initialStatus);
         order.setPaymentMethod(paymentMethod);
         order.setShippingName(name.trim());
         order.setShippingPhone(phone.trim());

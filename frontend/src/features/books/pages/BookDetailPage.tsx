@@ -464,17 +464,15 @@ export function BookDetailPage() {
                 </div>
 
                 <div className="flex flex-row gap-2 sm:gap-3 pt-1 w-full">
-                  {isAuthenticated && (
-                    <Button
-                      variant="outline"
-                      size="default"
-                      className="flex-1 rounded-xl font-semibold h-11 sm:h-12 text-[11px] sm:text-sm px-2 sm:px-4"
-                      loading={addToCart.isPending}
-                      onClick={handleAddToCart}
-                    >
-                      <ShoppingCart className="mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Thêm vào giỏ
-                    </Button>
-                  )}
+                  <Button
+                    variant="outline"
+                    size="default"
+                    className="flex-1 rounded-xl font-semibold h-11 sm:h-12 text-[11px] sm:text-sm px-2 sm:px-4"
+                    loading={addToCart.isPending}
+                    onClick={handleAddToCart}
+                  >
+                    <ShoppingCart className="mr-1.5 sm:mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Thêm vào giỏ
+                  </Button>
                   <Button
                     size="default"
                     className="flex-1 rounded-xl font-semibold h-11 sm:h-12 shadow-sm text-[11px] sm:text-sm px-2 sm:px-4"
@@ -717,19 +715,17 @@ export function BookDetailPage() {
               </div>
             )}
 
-            {isAuthenticated && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-xl h-9 w-9 p-0 bg-background/80 hover:bg-muted"
-                disabled={!detail.inStock || addToCart.isPending}
-                onClick={handleAddToCart}
-                title="Thêm vào giỏ hàng"
-                aria-label="Thêm vào giỏ hàng"
-              >
-                <ShoppingCart className="h-4 w-4" />
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 w-9 p-0 bg-background/80 hover:bg-muted"
+              disabled={!detail.inStock || addToCart.isPending}
+              onClick={handleAddToCart}
+              title="Thêm vào giỏ hàng"
+              aria-label="Thêm vào giỏ hàng"
+            >
+              <ShoppingCart className="h-4 w-4" />
+            </Button>
 
             <Button
               size="sm"

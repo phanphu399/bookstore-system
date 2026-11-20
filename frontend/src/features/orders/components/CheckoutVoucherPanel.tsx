@@ -17,8 +17,10 @@ export interface CheckoutVoucherPanelProps {
   /** Phí ship dự kiến — mã miễn phí ship phụ thuộc số này. */
   shippingFee: number
   applied: VoucherValidationResponse | null
-  /** Khách đã đăng nhập — bật gợi ý từ ví (`/vouchers/mine`) và auto-apply qua `/best`. */
+  /** Panel đang hoạt động cho đơn này (áp dụng cho cả khách đã đăng nhập lẫn khách vãng lai). */
   enabled: boolean
+  /** Khách đã đăng nhập — mới gọi ví (`/vouchers/mine`) và auto-apply qua `/best`. */
+  walletEnabled: boolean
   /** SĐT người nhận — chỉ cần cho khách vãng lai để server đếm lượt dùng theo SĐT. */
   phone?: string
   onApply: (result: VoucherValidationResponse) => void
@@ -74,6 +76,7 @@ export function CheckoutVoucherPanel({
   shippingFee,
   applied,
   enabled,
+  walletEnabled,
   phone,
   onApply,
   onClear,
@@ -85,7 +88,7 @@ export function CheckoutVoucherPanel({
   const available = useQuery({
     queryKey: queryKeys.myVoucherSuggestions(subtotal, shippingFee),
     queryFn: () => vouchersApi.mine(subtotal, shippingFee),
-    enabled: enabled && subtotal > 0 && !applied,
+    enabled: walletEnabled && enabled && subtotal > 0 && !applied,
   })
 
   // Voucher ghim toàn site — nguồn auto-apply cho khách vãng lai và gợi ý "mua thêm X"
@@ -156,12 +159,12 @@ export function CheckoutVoucherPanel({
     if (applied || manualRef.current || subtotal <= 0) return
     // SĐT chỉ dùng cho khách và chỉ tính khi đủ độ dài (tránh validate theo từng phím gõ)
     const phoneKey = phone && phone.length >= 9 ? phone : ''
-    const autoKey = enabled
+    const autoKey = walletEnabled
       ? `${subtotal}|${shippingFee}`
       : `${subtotal}|${shippingFee}|${phoneKey}`
     if (autoKeyRef.current === autoKey) return
 
-    if (enabled) {
+    if (walletEnabled) {
       autoKeyRef.current = autoKey
       let cancelled = false
       void vouchersApi
@@ -204,7 +207,7 @@ export function CheckoutVoucherPanel({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, applied, subtotal, shippingFee, phone, featured.data, featured.isFetched])
+  }, [enabled, walletEnabled, applied, subtotal, shippingFee, phone, featured.data, featured.isFetched])
 
   const validate = useMutation({
     mutationFn: (input: string) => vouchersApi.validate(input, subtotal, shippingFee, phone),
@@ -285,7 +288,7 @@ export function CheckoutVoucherPanel({
     <div className="space-y-2 border-t border-border/60 pt-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Mã giảm giá</p>
-        {enabled && suggestions.length > 0 && (
+        {walletEnabled && enabled && suggestions.length > 0 && (
           <button
             type="button"
             onClick={() => applyBest.mutate()}
@@ -355,7 +358,7 @@ export function CheckoutVoucherPanel({
         </ul>
       )}
 
-      {enabled && !available.isLoading && suggestions.length === 0 && !hint && (
+      {walletEnabled && enabled && !available.isLoading && suggestions.length === 0 && !hint && (
         <p className="text-[10px] leading-relaxed text-muted-foreground">
           Bạn chưa có mã nào dùng được cho đơn này. Thử mã khác hoặc kiểm tra lại số lượng sách.
         </p>

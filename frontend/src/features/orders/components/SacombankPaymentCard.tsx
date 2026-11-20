@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Copy, QrCode, ShieldCheck, HelpCircle, Sparkles } from 'lucide-react'
+import { Check, Copy, QrCode, ShieldCheck, HelpCircle } from 'lucide-react'
 import { formatCurrency } from '@/lib/format.ts'
 import { Button } from '@/features/shared/ui/Button.tsx'
 
@@ -15,8 +15,7 @@ interface SacombankPaymentCardProps {
 /**
  * Thẻ thanh toán VietQR Sacombank:
  * - Chủ tài khoản: PHAN MY PHU — STK: 070136262120 (Sacombank STB)
- * - Sinh mã QR VietQR minh hoạ.
- * - Bản demo học thuật: chưa tích hợp gateway thật, đơn được xác nhận thủ công bởi nhân viên.
+ * - Sinh mã QR kèm số tiền và nội dung là mã đơn hàng để đối soát.
  */
 export function SacombankPaymentCard({
   amount,
@@ -60,13 +59,8 @@ export function SacombankPaymentCard({
               <QrCode className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5 flex-wrap">
-                <span>VietQR Sacombank</span>
-                <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[10px] font-bold">
-                  Xác nhận thủ công
-                </span>
-              </h4>
-              <p className="text-[11px] text-muted-foreground">Mã QR minh hoạ — không yêu cầu chuyển tiền thật</p>
+              <h4 className="font-bold text-sm text-foreground">VietQR Sacombank</h4>
+              <p className="text-[11px] text-muted-foreground">Quét mã để thanh toán nhanh chóng, an toàn</p>
             </div>
           </div>
           <ShieldCheck className="h-5 w-5 text-blue-600 shrink-0 hidden sm:block" />
@@ -83,7 +77,7 @@ export function SacombankPaymentCard({
             : 'flex flex-col sm:flex-row gap-4 items-center'
         }`}
       >
-        {/* QR Code Container (Không dùng aspect-square ở wrapper cha để không bị đè chữ 'Bản demo') */}
+        {/* QR Code Container */}
         <div className="flex flex-col items-center justify-center bg-white dark:bg-slate-900 p-3 rounded-2xl border border-border/80 shadow-xs shrink-0 w-44 sm:w-48 mx-auto">
           <div className="w-38 sm:w-42 aspect-square flex items-center justify-center overflow-hidden">
             <img
@@ -94,9 +88,6 @@ export function SacombankPaymentCard({
               loading="eager"
             />
           </div>
-          <span className="mt-2 text-[10px] font-semibold text-amber-600 dark:text-amber-500 flex items-center gap-1">
-            <Sparkles className="h-3 w-3 text-amber-500" /> Bản demo
-          </span>
         </div>
 
         {/* Account Info Details */}
@@ -184,7 +175,7 @@ export function SacombankPaymentCard({
             </>
           ) : (
             <>
-              Bản demo học thuật: Mã đơn hàng chính thức sẽ được cấp ngay sau khi bạn bấm &ldquo;Đặt hàng&rdquo; để hoàn tất nội dung chuyển khoản.
+              Mã đơn hàng chính thức sẽ được cấp ngay sau khi bạn bấm &ldquo;Đặt hàng&rdquo; để hoàn tất nội dung chuyển khoản.
             </>
           )}
         </span>

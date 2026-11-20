@@ -50,7 +50,7 @@ export function CategoryQuickLinks({ categories }: CategoryQuickLinksProps) {
               to={`/books?categoryId=${category.id}`}
               className="group flex flex-col items-center gap-1.5 rounded-lg px-1 py-2 transition-colors hover:bg-muted/70 sm:gap-2"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:h-12 sm:w-12">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-foreground hover:text-muted-foreground sm:h-12 sm:w-12">
                 <Icon className="h-5 w-5" />
               </span>
               <span className="line-clamp-2 text-center text-[10.5px] font-medium leading-tight text-foreground sm:text-xs">

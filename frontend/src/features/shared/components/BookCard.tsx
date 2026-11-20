@@ -122,7 +122,7 @@ export function BookCard({
     <div className={cn('h-full flex flex-col', className)}>
       <Link
         to={`/books/${book.slug || book.id}`}
-        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {/* 1. Khung ảnh bìa sách (hiệu ứng gáy sách 3D nhẹ) */}
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted/60 select-none before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-r before:from-black/25 before:via-black/5 before:to-transparent before:z-10 before:pointer-events-none">
@@ -134,7 +134,9 @@ export function BookCard({
               fallback={
                 <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-3 text-muted-foreground/50">
                   <BookOpen className="h-8 w-8 stroke-[1.5]" aria-hidden="true" />
-                  <span className="text-[10px] font-medium text-center line-clamp-2">{book.title}</span>
+                  <span className="text-[10px] font-medium text-center line-clamp-2">
+                    {book.title}
+                  </span>
                 </div>
               }
             />
@@ -146,7 +148,9 @@ export function BookCard({
             onClick={handleWishlist}
             disabled={toggling}
             title={favorited ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích'}
-            aria-label={favorited ? `Xoá ${book.title} khỏi yêu thích` : `Thêm ${book.title} vào yêu thích`}
+            aria-label={
+              favorited ? `Xoá ${book.title} khỏi yêu thích` : `Thêm ${book.title} vào yêu thích`
+            }
             aria-pressed={favorited}
             className="absolute left-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-foreground shadow-md backdrop-blur-md transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer"
           >
@@ -156,7 +160,9 @@ export function BookCard({
               <Heart
                 className={cn(
                   'h-4 w-4 transition-transform duration-200',
-                  favorited ? 'fill-rose-500 text-rose-500 scale-110' : 'hover:text-rose-500 text-muted-foreground'
+                  favorited
+                    ? 'fill-rose-500 text-rose-500 scale-110'
+                    : 'hover:text-rose-500 text-muted-foreground',
                 )}
               />
             )}
@@ -202,7 +208,7 @@ export function BookCard({
         <div className="flex flex-1 flex-col p-3 sm:p-3.5">
           {/* Dòng 1: Tiêu đề sách — tối đa 2 dòng (line-clamp-2), cố định đúng 2 dòng */}
           <h3
-            className="line-clamp-2 h-10 text-[13px] sm:text-sm font-bold leading-5 text-foreground transition-colors group-hover:text-primary overflow-hidden"
+            className="line-clamp-2 h-10 text-[13px] sm:text-sm font-bold leading-5 text-foreground transition-colors group-hover:text-secondary-foreground overflow-hidden"
             title={book.title}
           >
             {book.title}
@@ -235,12 +241,15 @@ export function BookCard({
               Hết hàng
             </div>
           )}
-          {flashSale != null && flashSale.remaining != null && flashSale.remaining > 0 && flashSale.remaining <= 5 && (
-            <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">
-              <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-              Chỉ còn {flashSale.remaining} bản
-            </div>
-          )}
+          {flashSale != null &&
+            flashSale.remaining != null &&
+            flashSale.remaining > 0 &&
+            flashSale.remaining <= 5 && (
+              <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">
+                <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Chỉ còn {flashSale.remaining} bản
+              </div>
+            )}
 
           {/* Lý do AI đề xuất (nếu có) */}
           {aiReason && (
@@ -281,7 +290,11 @@ export function BookCard({
                 disabled={isAdding}
                 title="Thêm vào giỏ hàng"
                 aria-label={`Thêm ${book.title} vào giỏ hàng`}
-                className="group/btn flex h-8 w-8 sm:h-8.5 sm:w-8.5 shrink-0 items-center justify-center rounded-full bg-primary/10 hover:bg-primary text-primary hover:text-white dark:bg-primary/20 transition-all duration-200 hover:scale-105 active:scale-95 shadow-2xs cursor-pointer disabled:opacity-50"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full
+  bg-primary/10 text-foreground
+  transition-all duration-200
+  hover:bg-primary/20 hover:scale-105 active:scale-95
+  sm:h-8.5 sm:w-8.5"
               >
                 {isAdding ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

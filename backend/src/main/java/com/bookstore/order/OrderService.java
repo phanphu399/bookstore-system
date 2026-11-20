@@ -56,6 +56,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -140,12 +141,18 @@ public class OrderService {
         if (cart.getItems().isEmpty()) {
             throw new BadRequestException("Giỏ hàng rỗng, không thể đặt hàng.");
         }
+        String idempotencyKey = lockIdempotencyKey(request.idempotencyKey());
+        var existing = findExistingByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            return OrderResponse.from(existing.get());
+        }
         List<RequestLine> lines = cart.getItems().stream()
                 .map(item -> new RequestLine(item.getBook().getId(), item.getQuantity()))
                 .toList();
         List<LockedLine> locked = deductInventory(lines);
         Order order = buildOrder(userId, locked, request.shippingName(), request.shippingPhone(),
                 request.shippingAddress(), request.paymentMethod(), request.note());
+        order.setIdempotencyKey(idempotencyKey);
         cartItemRepository.deleteAll(cart.getItems());
         Order saved = orderRepository.save(order);
         applyVoucherIfPresent(saved, userId, null, request.voucherCode());
@@ -162,9 +169,15 @@ public class OrderService {
 
     @Transactional
     public OrderResponse buyNow(UUID userId, BuyNowRequest request) {
+        String idempotencyKey = lockIdempotencyKey(request.idempotencyKey());
+        var existing = findExistingByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            return OrderResponse.from(existing.get());
+        }
         List<LockedLine> locked = deductInventory(List.of(new RequestLine(request.bookId(), request.quantity())));
         Order order = buildOrder(userId, locked, request.shippingName(), request.shippingPhone(),
                 request.shippingAddress(), request.paymentMethod(), request.note());
+        order.setIdempotencyKey(idempotencyKey);
         Order saved = orderRepository.save(order);
         applyVoucherIfPresent(saved, userId, null, request.voucherCode());
         segmentSyncService.syncUser(userId);
@@ -183,13 +196,10 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse createFromGuest(GuestCheckoutRequest request) {
-        String idempotencyKey = normalizeIdempotencyKey(request.idempotencyKey());
-        if (idempotencyKey != null) {
-            // Client gửi lặp cùng khoá (double-submit/retry) → trả lại đơn đã tạo.
-            var existing = orderRepository.findWithItemsByIdempotencyKey(idempotencyKey);
-            if (existing.isPresent()) {
-                return OrderResponse.from(existing.get());
-            }
+        String idempotencyKey = lockIdempotencyKey(request.idempotencyKey());
+        var existing = findExistingByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            return OrderResponse.from(existing.get());
         }
         String phone = PhoneNormalizer.normalize(request.shippingPhone());
         List<RequestLine> lines = request.items().stream()
@@ -222,6 +232,26 @@ public class OrderService {
             return null;
         }
         return trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed;
+    }
+
+    /**
+     * Khoá chống trùng rồi trả lại khoá đã chuẩn hoá. Phải gọi trong transaction đang tạo đơn
+     * để khoá advisory được giữ đến lúc commit.
+     */
+    private String lockIdempotencyKey(String rawKey) {
+        String key = normalizeIdempotencyKey(rawKey);
+        if (key != null) {
+            orderRepository.lockIdempotencyKey(key);
+        }
+        return key;
+    }
+
+    /** Đơn đã tồn tại theo khoá chống trùng — trả lại cho client thay vì tạo đơn mới. */
+    private Optional<Order> findExistingByIdempotencyKey(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+        return orderRepository.findWithItemsByIdempotencyKey(key);
     }
 
     /**
@@ -543,7 +573,10 @@ public class OrderService {
         Order order = new Order();
         order.setOrderNumber(generateOrderNumber());
         order.setUserId(userId);
-        order.setStatus(OrderStatus.PENDING);
+        // Chuyển khoản được xác nhận ngay khi đặt hàng; COD chờ shop xác nhận/giao hàng.
+        order.setStatus(paymentMethod == PaymentMethod.BANK_TRANSFER
+                ? OrderStatus.CONFIRMED
+                : OrderStatus.PENDING);
         order.setPaymentMethod(paymentMethod);
         order.setShippingName(name.trim());
         order.setShippingPhone(phone.trim());

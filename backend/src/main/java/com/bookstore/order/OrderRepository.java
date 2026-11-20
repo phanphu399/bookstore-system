@@ -144,6 +144,14 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
     Optional<Order> findWithItemsByIdempotencyKey(@Param("key") String key);
 
     /**
+     * Khoá theo khoá chống trùng trước khi kiểm tra/tạo đơn. Hai request cùng khoá sẽ bị
+     * tuần tự hoá: request sau đợi request trước commit rồi mới thấy đơn đã tồn tại,
+     * thay vì cả hai cùng insert và một cái dính unique index trả 409.
+     */
+    @Query(value = "select pg_advisory_xact_lock(hashtextextended(:key, 0))", nativeQuery = true)
+    Object lockIdempotencyKey(@Param("key") String key);
+
+    /**
      * Id các đơn còn PENDING theo phương thức thanh toán, tạo trước mốc thời gian — dùng cho
      * scheduler tự huỷ đơn chuyển khoản chưa thanh toán quá hạn. Chỉ lấy id (scalar, không
      * fetch collection) nên {@code setMaxResults} chạy ở DB, không nạp toàn bộ vào bộ nhớ.

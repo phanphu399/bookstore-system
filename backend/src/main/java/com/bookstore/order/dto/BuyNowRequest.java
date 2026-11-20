@@ -35,6 +35,10 @@ public record BuyNowRequest(
         String note,
 
         @Size(max = 50, message = "Mã giảm giá tối đa 50 ký tự")
-        String voucherCode
+        String voucherCode,
+
+        /** Khoá chống trùng — xem {@link CheckoutRequest#idempotencyKey()}. */
+        @Size(max = 64, message = "Khoá chống trùng không hợp lệ")
+        String idempotencyKey
 ) {
 }

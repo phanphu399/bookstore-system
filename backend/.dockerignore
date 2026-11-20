@@ -1,0 +1,8 @@
+target
+!target/bookstore-backend-0.1.0-SNAPSHOT.jar
+data
+.env
+.env.*
+*.log
+.idea
+.vscode

@@ -108,6 +108,8 @@ export interface CheckoutRequest {
   paymentMethod: PaymentMethod
   note?: string
   voucherCode?: string
+  /** Khoá chống trùng — giữ qua reload để retry không tạo đơn mới. */
+  idempotencyKey?: string
 }
 
 export interface BuyNowRequest extends CheckoutRequest {

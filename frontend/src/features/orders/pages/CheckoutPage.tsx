@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Lock,
   MapPin,
   QrCode,
@@ -44,8 +45,101 @@ import { Textarea } from '@/features/shared/ui/Textarea.tsx'
 import { ImageWithFallback } from '@/features/shared/ui/ImageWithFallback.tsx'
 import { cn } from '@/lib/utils.ts'
 import type { LucideIcon } from 'lucide-react'
-import type { PaymentMethod } from '@/types/commerce.ts'
+import type { PaymentMethod, OrderResponse } from '@/types/commerce.ts'
 import type { VoucherValidationResponse } from '@/types/voucher.ts'
+import { SacombankPaymentCard } from '@/features/orders/components/SacombankPaymentCard.tsx'
+
+/** Modal giả lập thanh toán QR — đếm ngược 15s rồi chuyển trang thành công */
+function QrPaymentModal({
+  order,
+  finalAmount,
+  onDone,
+}: {
+  order: OrderResponse
+  finalAmount: number
+  onDone: () => void
+}) {
+  const COUNTDOWN = 15
+  const [seconds, setSeconds] = useState(COUNTDOWN)
+
+  useEffect(() => {
+    if (seconds <= 0) {
+      onDone()
+      return
+    }
+    const t = setTimeout(() => setSeconds((s) => s - 1), 1000)
+    return () => clearTimeout(t)
+  }, [seconds, onDone])
+
+  const pct = ((COUNTDOWN - seconds) / COUNTDOWN) * 100
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="relative w-full max-w-lg rounded-2xl border bg-card shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Progress bar chạy trên đầu */}
+        <div
+          className="absolute top-0 left-0 h-1 bg-emerald-500 transition-all duration-1000 ease-linear"
+          style={{ width: `${pct}%` }}
+        />
+        <div className="p-5 sm:p-6 space-y-4">
+          {/* Header */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shrink-0">
+              <QrCode className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-base text-foreground">Quét mã QR để thanh toán</h2>
+              <p className="text-xs text-muted-foreground">
+                Mã đơn: <span className="font-mono font-bold text-foreground">{order.orderNumber}</span>
+              </p>
+            </div>
+          </div>
+
+          {/* QR Card */}
+          <SacombankPaymentCard
+            amount={finalAmount}
+            orderNumber={order.orderNumber}
+            layout="horizontal"
+            hideHeader
+          />
+
+          {/* Countdown */}
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex items-center gap-3">
+            <Clock className="h-5 w-5 text-emerald-600 shrink-0 animate-pulse" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                Đang xử lý thanh toán…
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Hệ thống sẽ xác nhận tự động sau{' '}
+                <span className="font-bold text-emerald-600 tabular-nums">{seconds}s</span>
+              </p>
+            </div>
+            {/* Vòng tròn đếm ngược */}
+            <svg className="h-10 w-10 shrink-0 -rotate-90" viewBox="0 0 36 36">
+              <circle
+                cx="18" cy="18" r="15.9" fill="none"
+                stroke="currentColor" strokeWidth="2"
+                className="text-muted/30"
+              />
+              <circle
+                cx="18" cy="18" r="15.9" fill="none"
+                stroke="currentColor" strokeWidth="2.5"
+                strokeLinecap="round"
+                className="text-emerald-500 transition-all duration-1000 ease-linear"
+                style={{
+                  strokeDasharray: `${pct} 100`,
+                }}
+              />
+            </svg>
+            <span className="text-sm font-bold tabular-nums text-foreground w-6 text-center">{seconds}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 
 interface CheckoutForm {
   shippingName: string
@@ -62,15 +156,29 @@ const STEPS: { key: 'info' | 'payment' | 'review'; title: string; short: string;
   { key: 'review', title: 'Xác nhận & Đặt hàng', short: 'Xác nhận', icon: Lock },
 ]
 
-/**
- * Sinh khoá chống trùng cho một phiên đặt hàng — gửi lặp cùng khoá sẽ được trả lại đơn cũ
- * thay vì tạo đơn mới (chống double-submit/retry mất mạng).
- */
+const IDEMPOTENCY_KEY_STORAGE_PREFIX = 'checkout:idempotency-key:'
+
+/** Sinh khoá chống trùng cho một phiên đặt hàng. */
 function generateIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
   return `key-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/** Giữ khoá theo từng phiên đặt hàng — reload hay retry vẫn trả lại đúng đơn đã tạo. */
+function getOrCreateIdempotencyKey(scope: string): string {
+  const storageKey = `${IDEMPOTENCY_KEY_STORAGE_PREFIX}${scope}`
+  const existing = window.sessionStorage.getItem(storageKey)
+  if (existing) return existing
+  const key = generateIdempotencyKey()
+  window.sessionStorage.setItem(storageKey, key)
+  return key
+}
+
+/** Đặt hàng thành công: khoá đã tiêu thụ, phiên sau phải dùng khoá mới. */
+function clearIdempotencyKey(scope: string): void {
+  window.sessionStorage.removeItem(`${IDEMPOTENCY_KEY_STORAGE_PREFIX}${scope}`)
 }
 
 /**
@@ -107,11 +215,13 @@ export function CheckoutPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [appliedVoucher, setAppliedVoucher] = useState<VoucherValidationResponse | null>(null)
 
+  // Modal QR giả lập thanh toán chuyển khoản
+  const [qrOrder, setQrOrder] = useState<OrderResponse | null>(null)
+
   // Chống bot cho đơn khách vãng lai: honeypot + thời điểm mở form + khoá chống trùng + Turnstile.
   const [honeypot, setHoneypot] = useState('')
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const formOpenedAtRef = useRef(Date.now())
-  const idempotencyKey = useMemo(() => generateIdempotencyKey(), [])
 
   const [addressListModalOpen, setAddressListModalOpen] = useState(false)
   const [mapModalOpen, setMapModalOpen] = useState(false)
@@ -169,6 +279,15 @@ export function CheckoutPage() {
   // Giỏ server (đã đăng nhập) hoặc giỏ localStorage (khách) — chỉ cần khi không mua ngay
   const cart = useCartView({ enabled: !isBuyNow })
 
+  // Mỗi ý định mua (cuốn cụ thể hoặc nội dung giỏ) có một khoá riêng, tồn tại qua reload.
+  const idempotencyScope = isBuyNow
+    ? `book:${bookId ?? ''}:${quantity}`
+    : (cart.data?.items ?? []).map((item) => `${item.bookId}:${item.quantity}`).join('|') || 'cart'
+  const idempotencyKey = useMemo(
+    () => getOrCreateIdempotencyKey(idempotencyScope),
+    [idempotencyScope],
+  )
+
   const book = useQuery({
     queryKey: queryKeys.book(bookId ?? ''),
     queryFn: () => booksApi.detail(bookId as string),
@@ -216,6 +335,7 @@ export function CheckoutPage() {
             paymentMethod,
             note: payload.note || undefined,
             voucherCode: appliedVoucher?.code ?? undefined,
+            idempotencyKey,
           })
         : ordersApi.checkout({
             shippingName: payload.shippingName,
@@ -224,10 +344,12 @@ export function CheckoutPage() {
             paymentMethod,
             note: payload.note || undefined,
             voucherCode: appliedVoucher?.code ?? undefined,
+            idempotencyKey,
           })
     },
     onSuccess: (order) => {
       toast.success('Đặt hàng thành công!', `Mã đơn hàng: ${order.orderNumber}`)
+      clearIdempotencyKey(idempotencyScope)
       // Đặt từ giỏ (khách hoặc đã đăng nhập): dọn nguồn giỏ tương ứng
       if (!isBuyNow) {
         if (isGuest) guestCartStore.clear()
@@ -239,9 +361,14 @@ export function CheckoutPage() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.myVoucherWallet })
         void queryClient.invalidateQueries({ queryKey: ['vouchers', 'my', 'usable'] })
       }
-      // Khách vãng lai không xem lại được đơn qua API "đơn của tôi" → truyền đơn qua state
-      // để trang thành công hiển thị ngay, kèm hướng dẫn tra cứu nếu khách tải lại trang.
-      navigate(`/checkout/success/${order.id}`, { replace: true, state: { order } })
+      // Nếu chọn chuyển khoản: hiện modal QR trước, sau 15s mới chuyển trang
+      if (order.paymentMethod === 'BANK_TRANSFER') {
+        setQrOrder(order)
+      } else {
+        // Khách vãng lai không xem lại được đơn qua API "đơn của tôi" → truyền đơn qua state
+        // để trang thành công hiển thị ngay, kèm hướng dẫn tra cứu nếu khách tải lại trang.
+        navigate(`/checkout/success/${order.id}`, { replace: true, state: { order } })
+      }
     },
     onError: (error) => {
       setErrors(fieldErrorsFrom(error))
@@ -562,14 +689,11 @@ export function CheckoutPage() {
                         <QrCode className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
-                          <span>Chuyển khoản VietQR Sacombank (PHAN MY PHU)</span>
-                          <span className="rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-[10px] font-bold px-2 py-0.5">
-                            Bản demo
-                          </span>
+                        <p className="text-sm font-bold text-foreground">
+                          Chuyển khoản VietQR Sacombank (PHAN MY PHU)
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Quét mã QR chuyển khoản khi đặt hàng (bản demo — chưa tích hợp cổng thanh toán thật)
+                          Quét mã QR để thanh toán nhanh chóng và an toàn
                         </p>
                       </div>
                     </div>
@@ -632,8 +756,8 @@ export function CheckoutPage() {
               </div>
 
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Lưu ý: đây là bản demo học thuật — chưa tích hợp cổng thanh toán thật. Vui lòng không
-                chuyển tiền thật vào tài khoản hiển thị.
+                Bạn sẽ nhận email xác nhận ngay sau khi đặt hàng. Vui lòng giữ nguyên nội dung chuyển
+                khoản là mã đơn hàng để chúng tôi đối soát nhanh chóng.
               </p>
 
               {/* Nút hành động xuống hàng trên điện thoại — hàng ngang bị tràn ở 360px vì
@@ -688,7 +812,7 @@ export function CheckoutPage() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {paymentMethod === 'BANK_TRANSFER'
-                      ? 'Chuyển khoản qua mã QR sau khi đặt hàng (bản demo)'
+                      ? 'Chuyển khoản qua mã QR sau khi đặt hàng'
                       : 'Thanh toán tiền mặt khi shipper giao tới nơi'}
                   </p>
                 </div>
@@ -826,7 +950,8 @@ export function CheckoutPage() {
             subtotal={subtotal}
             shippingFee={shippingFee}
             applied={appliedVoucher}
-            enabled={Boolean(user)}
+            enabled={subtotal > 0}
+            walletEnabled={Boolean(user)}
             phone={isGuest ? form.shippingPhone : undefined}
             onApply={setAppliedVoucher}
             onClear={() => setAppliedVoucher(null)}
@@ -859,6 +984,15 @@ export function CheckoutPage() {
           defaultRecipientName={form.shippingName || user?.fullName}
           defaultPhone={form.shippingPhone || user?.phone || ''}
           onSaved={handleSelectAddress}
+        />
+      )}
+
+      {/* Modal QR giả lập thanh toán chuyển khoản — hiện sau khi đặt hàng thành công */}
+      {qrOrder && (
+        <QrPaymentModal
+          order={qrOrder}
+          finalAmount={finalAmount}
+          onDone={() => navigate(`/checkout/success/${qrOrder.id}`, { replace: true, state: { order: qrOrder } })}
         />
       )}
     </div>

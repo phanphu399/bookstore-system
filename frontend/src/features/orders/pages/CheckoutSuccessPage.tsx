@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CheckCircle2, PackageCheck, PartyPopper, QrCode, Search } from 'lucide-react'
 import { ordersApi } from '@/api/orders.ts'
@@ -24,6 +24,8 @@ import type { OrderResponse } from '@/types/commerce.ts'
  */
 export function CheckoutSuccessPage() {
   const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
+  const orderNumber = params.get('orderNumber')
   const location = useLocation()
   const { user } = useAuth()
   const stateOrder = (location.state as { order?: OrderResponse } | null)?.order ?? null
@@ -31,16 +33,22 @@ export function CheckoutSuccessPage() {
   const order = useQuery({
     queryKey: queryKeys.myOrder(id ?? ''),
     queryFn: () => ordersApi.myOrder(id as string),
-    enabled: !stateOrder && Boolean(user) && Boolean(id),
+    enabled: !stateOrder && !orderNumber && Boolean(user) && Boolean(id),
   })
 
-  // Khách vãng lai tải lại trang: không có state, không thể gọi API đơn của tôi.
-  if (!stateOrder && !user) {
+  // Mã đơn nằm trên URL → reload vẫn tra được bằng API công khai, kể cả khách vãng lai.
+  const trackedOrder = useQuery({
+    queryKey: queryKeys.trackedOrder(orderNumber ?? ''),
+    queryFn: () => ordersApi.track(orderNumber as string),
+    enabled: !stateOrder && Boolean(orderNumber),
+  })
+
+  if (!stateOrder && !user && !orderNumber) {
     return (
       <div className="mx-auto max-w-xl space-y-6 py-8">
         <EmptyState
           title="Đơn hàng đã được tạo"
-          description="Để xem lại đơn này, vui lòng tra cứu bằng mã đơn hàng (trong email xác nhận hoặc đã hiển thị sau khi đặt)."
+          description="Để xem lại đơn này, vui lòng tra cứu bằng mã đơn hàng trong email xác nhận."
           action={
             <Link to="/orders/track">
               <Button className="h-11 rounded-xl px-6">
@@ -48,6 +56,22 @@ export function CheckoutSuccessPage() {
               </Button>
             </Link>
           }
+        />
+      </div>
+    )
+  }
+
+  if (!stateOrder && !user && trackedOrder.isLoading) {
+    return <PageSpinner label="Đang tải thông tin đơn hàng…" />
+  }
+
+  if (!stateOrder && !user && trackedOrder.isError) {
+    return (
+      <div className="mx-auto max-w-xl py-8">
+        <ErrorState
+          error={trackedOrder.error ?? new Error('Không tìm thấy đơn hàng')}
+          title="Không tìm thấy đơn hàng"
+          onRetry={() => trackedOrder.refetch()}
         />
       </div>
     )
@@ -69,8 +93,12 @@ export function CheckoutSuccessPage() {
     )
   }
 
-  const data = stateOrder ?? order.data
-  if (!data) return <ErrorState error={order.error ?? new Error('Không có dữ liệu đơn hàng')} title="Lỗi dữ liệu" onRetry={() => order.refetch()} />
+  const data = stateOrder ?? trackedOrder.data ?? order.data
+  if (!data) {
+    const failure = trackedOrder.error ?? order.error ?? new Error('Không có dữ liệu đơn hàng')
+    const retry = orderNumber ? () => trackedOrder.refetch() : () => order.refetch()
+    return <ErrorState error={failure} title="Lỗi dữ liệu" onRetry={retry} />
+  }
   const isGuestOrder = !user
 
   return (

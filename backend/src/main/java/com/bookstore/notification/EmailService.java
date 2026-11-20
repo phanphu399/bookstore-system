@@ -299,7 +299,9 @@ public class EmailService {
         if (order == null || order.getPaymentMethod() == null || order.getStatus() == OrderStatus.CANCELLED) {
             return "";
         }
-        if (order.getPaymentMethod() == PaymentMethod.BANK_TRANSFER && order.getStatus() == OrderStatus.PENDING) {
+        // Đơn chuyển khoản được xác nhận ngay khi đặt, nhưng thư vẫn phải kèm mã QR/thông tin
+        // chuyển khoản để khách thực hiện thanh toán. Chỉ bỏ qua đơn đã huỷ (xem guard ở trên).
+        if (order.getPaymentMethod() == PaymentMethod.BANK_TRANSFER) {
             String bankName = "Sacombank (STB - 970403)";
             String accountNumber = "070136262120";
             String accountHolder = "PHAN MY PHU";
@@ -338,14 +340,7 @@ public class EmailService {
                     + "<tr><td style=\"padding:9px 12px;color:#64748b;\">Nội dung CK</td>"
                     + "<td align=\"right\" style=\"padding:9px 12px;\"><span style=\"font-weight:800;color:#4338ca;background:#e0e7ff;padding:3px 8px;border-radius:6px;font-family:Consolas,monospace;font-size:13px;display:inline-block;\">" + transferContent + "</span></td></tr>"
                     + "</table>"
-                    + "<p style=\"margin:10px 0 0 0;font-size:12px;color:#64748b;text-align:center;line-height:1.4;\">Hệ thống sẽ tự động xác nhận đơn hàng ngay sau khi nhận được thông báo chuyển khoản.</p>"
-                    + "</td></tr></table>";
-        }
-
-        if (order.getPaymentMethod() == PaymentMethod.BANK_TRANSFER) {
-            return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;margin:16px 0;\">"
-                    + "<tr><td style=\"padding:14px 18px;font-size:13px;color:#15803d;line-height:1.5;\">"
-                    + "<strong>✓ Trạng thái thanh toán:</strong> Đã thanh toán thành công qua Chuyển khoản VietQR Sacombank. Đơn hàng đang được chuẩn bị và giao đến bạn sớm nhất."
+                    + "<p style=\"margin:10px 0 0 0;font-size:12px;color:#64748b;text-align:center;line-height:1.4;\">Đơn hàng đã được xác nhận. Cảm ơn bạn đã mua hàng.</p>"
                     + "</td></tr></table>";
         }
 

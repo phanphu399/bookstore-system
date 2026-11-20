@@ -195,4 +195,49 @@ class CartOrderIT extends AbstractIntegrationTest {
         assertThat(emailSender.sentTo(email))
                 .anyMatch(m -> m.subject().contains("đã huỷ"));
     }
+
+    @Test
+    @DisplayName("Gửi lại cùng khoá chống trùng → trả đơn cũ, không trừ tồn lần hai")
+    void retryWithSameKeyReturnsExistingOrder() {
+        String token = registerAndGetToken(uniqueEmail("idem"), "Secret123", "Idem User");
+        JsonNode book = seededBook();
+        UUID bookId = UUID.fromString(book.get("id").asText());
+        int stockBefore = book.get("quantity").asInt();
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("bookId", bookId.toString());
+        payload.put("quantity", 1);
+        payload.put("shippingName", "Idem");
+        payload.put("shippingPhone", "0901234567");
+        payload.put("shippingAddress", "addr");
+        payload.put("paymentMethod", "COD");
+        payload.put("idempotencyKey", UUID.randomUUID().toString());
+
+        JsonNode first = json(post("/api/orders/buy-now", payload, token));
+        JsonNode second = json(post("/api/orders/buy-now", payload, token));
+
+        assertThat(second.get("id").asText()).isEqualTo(first.get("id").asText());
+        assertThat(second.get("orderNumber").asText()).isEqualTo(first.get("orderNumber").asText());
+        assertThat(json(get("/api/books/" + bookId, null)).get("quantity").asInt())
+                .isEqualTo(stockBefore - 1);
+    }
+
+    @Test
+    @DisplayName("Chuyển khoản VietQR: đơn được xác nhận ngay khi đặt")
+    void bankTransferStartsConfirmed() {
+        String email = uniqueEmail("bank");
+        String token = registerAndGetToken(email, "Secret123", "Bank User");
+        JsonNode book = seededBook();
+
+        JsonNode order = json(post("/api/orders/buy-now", Map.of(
+                "bookId", book.get("id").asText(), "quantity", 1,
+                "shippingName", "Bank", "shippingPhone", "0901234567",
+                "shippingAddress", "addr", "paymentMethod", "BANK_TRANSFER"), token));
+
+        assertThat(order.get("status").asText()).isEqualTo("CONFIRMED");
+        // Dù đơn đã xác nhận, thư vẫn phải kèm mã QR/thông tin chuyển khoản để khách thanh toán.
+        assertThat(emailSender.sentTo(email))
+                .anyMatch(m -> m.body().contains("Quét mã VietQR thanh toán")
+                        && m.body().contains("070136262120"));
+    }
 }

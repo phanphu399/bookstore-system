@@ -25,6 +25,13 @@ public record CheckoutRequest(
         String note,
 
         @Size(max = 50, message = "Mã giảm giá tối đa 50 ký tự")
-        String voucherCode
+        String voucherCode,
+
+        /**
+         * Khoá chống trùng — client gửi lại cùng khoá khi retry/double-submit để nhận lại đơn cũ.
+         * Dùng chung cho cả checkout từ giỏ và mua ngay.
+         */
+        @Size(max = 64, message = "Khoá chống trùng không hợp lệ")
+        String idempotencyKey
 ) {
 }

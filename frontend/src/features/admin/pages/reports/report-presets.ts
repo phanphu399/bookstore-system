@@ -1,4 +1,5 @@
 import type { ReportFilterGroup, ReportGranularity, ReportQueryRequest } from '@/types/report.ts'
+import { addDays, todayInVietnam } from './report-dates.ts'
 
 /**
  * Cấu hình báo cáo đã lưu.
@@ -79,28 +80,19 @@ export function deletePreset(id: string): ReportPreset[] {
   return presets
 }
 
-/** Cấu hình mặc định khi vào trang: doanh thu 30 ngày gần nhất, gom theo ngày. */
+/** Cấu hình mặc định khi vào trang: doanh thu 30 ngày gần nhất (giờ Việt Nam), gom theo ngày. */
 export function defaultRequest(dataset: string): ReportQueryRequest {
-  const today = new Date()
-  const from = new Date()
-  from.setDate(from.getDate() - 29)
+  const today = todayInVietnam()
   return {
     dataset,
-    from: toIso(from),
-    to: toIso(today),
+    from: addDays(today, -29),
+    to: today,
     granularity: 'DAY' as ReportGranularity,
     dimensions: [],
     metrics: [],
     filterGroups: [],
     compare: true,
   }
-}
-
-function toIso(date: Date): string {
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 /** Bỏ các nhóm không còn điều kiện để request gửi lên gọn và dễ đọc khi lưu preset. */

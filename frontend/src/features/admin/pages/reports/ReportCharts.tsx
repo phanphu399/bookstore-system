@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
+import { Info } from 'lucide-react'
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Legend,
   Line,
@@ -11,18 +10,37 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { ReportResponse } from '@/types/report.ts'
+import type { ReportColumn, ReportMetricFormat, ReportResponse } from '@/types/report.ts'
+import { GRANULARITY_LABELS } from '@/types/report.ts'
+import { formatBucketLabel, formatDateVi, isValidIsoDate } from './report-dates.ts'
 import { formatReportValue } from './report-format.ts'
 
-/** Series gốc có cột `bucket`; các chỉ số còn lại lấy theo key trong `columns`. */
 type SeriesRow = Record<string, unknown> & { bucket?: string }
 
 export interface ReportChartsProps {
   data: ReportResponse
 }
 
-/** `currency` ngắn gọn cho trục Y vì nhãn tiền tố dài làm méo biểu đồ. */
-function axisFormatter(value: number): string {
+interface ChartGroup {
+  id: string
+  title: string
+  unitLabel: string
+  columns: ReportColumn[]
+}
+
+const PALETTE = [
+  '#2563eb', // sapphire
+  '#0d9488', // teal
+  '#d97706', // amber
+  '#7c3aed', // violet
+  '#db2777', // rose
+  '#0891b2', // cyan
+]
+
+function axisFormatter(value: number, format?: ReportMetricFormat | null): string {
+  if (format === 'percent') {
+    return `${value.toLocaleString('vi-VN')}%`
+  }
   if (Math.abs(value) >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ`
   }
@@ -35,21 +53,105 @@ function axisFormatter(value: number): string {
   return value.toLocaleString('vi-VN')
 }
 
-/** recharts cần giá trị số thuần, không nhận chuỗi đã định dạng. */
-function toNumber(value: unknown): number {
-  if (typeof value === 'number') {
-    return value
+function toNumericOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null
   }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
+  const parsed = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function groupMetricsByUnit(metricColumns: ReportColumn[]): ChartGroup[] {
+  const currencyCols = metricColumns.filter((c) => c.format === 'currency')
+  const countCols = metricColumns.filter((c) => c.format === 'count' || !c.format)
+  const ratioCols = metricColumns.filter(
+    (c) => c.format === 'percent' || c.format === 'decimal' || c.format === 'rating',
+  )
+
+  const groups: ChartGroup[] = []
+  if (currencyCols.length > 0) {
+    groups.push({
+      id: 'currency',
+      title: 'Xu hướng giá trị tiền tệ',
+      unitLabel: 'Đơn vị: VND',
+      columns: currencyCols,
+    })
+  }
+  if (countCols.length > 0) {
+    groups.push({
+      id: 'count',
+      title: 'Xu hướng số lượng',
+      unitLabel: 'Đơn vị: lượt / đơn / cuốn',
+      columns: countCols,
+    })
+  }
+  if (ratioCols.length > 0) {
+    groups.push({
+      id: 'ratio',
+      title: 'Xu hướng tỉ lệ & trung bình',
+      unitLabel: 'Đơn vị: %, điểm hoặc giá trị TB',
+      columns: ratioCols,
+    })
+  }
+  return groups
+}
+
+interface CustomTooltipPayloadItem {
+  dataKey?: string | number
+  name?: string
+  value?: number | null
+  color?: string
+}
+
+function ReportChartTooltip({
+  active,
+  payload,
+  label,
+  columns,
+}: {
+  active?: boolean
+  payload?: readonly CustomTooltipPayloadItem[]
+  label?: string
+  columns: ReportColumn[]
+}) {
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+  const formattedLabel = label && isValidIsoDate(label) ? formatDateVi(label) : (label ?? '')
+
+  return (
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+      <p className="mb-1.5 font-semibold text-foreground">{formattedLabel}</p>
+      <ul className="space-y-1">
+        {payload.map((entry) => {
+          const key = String(entry.dataKey ?? '')
+          const col = columns.find((c) => c.key === key)
+          const displayName = col?.label ?? entry.name ?? key
+          const formattedValue = formatReportValue(entry.value, col?.format)
+          return (
+            <li key={key} className="flex items-center justify-between gap-4">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: entry.color }}
+                  aria-hidden="true"
+                />
+                <span>{displayName}</span>
+              </span>
+              <span className="font-semibold text-foreground tabular-nums">{formattedValue}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
 }
 
 /**
- * Biểu đồ theo chuỗi thời gian.
+ * Biểu đồ xu hướng theo thời gian.
  *
- * Có tối đa 8 chỉ số nhưng đưa hết vào một biểu đồ sẽ khó đọc: 4 chỉ số đầu vẽ đường,
- * phần còn lại vẽ cột chồng lên nhau nên vẫn đọc được. Người dùng muốn phân tích sâu
- * thì xem bảng số bên dưới.
+ * Tách nhóm biểu đồ theo đơn vị (tiền tệ vs số lượng vs tỉ lệ) để không ép các thang đo
+ * chênh lệch hàng triệu lần lên cùng một trục Y.
  */
 export function ReportCharts({ data }: ReportChartsProps) {
   const metricColumns = useMemo(
@@ -62,91 +164,114 @@ export function ReportCharts({ data }: ReportChartsProps) {
       (data.series as SeriesRow[]).map((row) => {
         const next: SeriesRow = { bucket: String(row.bucket ?? '') }
         metricColumns.forEach((column) => {
-          next[column.key] = toNumber(row[column.key])
+          next[column.key] = toNumericOrNull(row[column.key])
         })
         return next
       }),
     [data.series, metricColumns],
   )
 
-  if (chartData.length === 0 || metricColumns.length === 0) {
-    return null
+  const groups = useMemo(() => groupMetricsByUnit(metricColumns), [metricColumns])
+
+  if (data.granularity === 'NONE') {
+    return (
+      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+        <div>
+          <p className="font-medium text-foreground">Không hiển thị biểu đồ xu hướng</p>
+          <p className="mt-0.5 text-xs">
+            Báo cáo đang ở chế độ “{GRANULARITY_LABELS.NONE}”. Để xem diễn biến theo thời gian, hãy
+            chọn độ mịn Theo ngày, Theo tuần hoặc Theo tháng trong phần Cấu hình nâng cao.
+          </p>
+        </div>
+      </div>
+    )
   }
 
-  const lineColumns = metricColumns.slice(0, 4)
-  const barColumns = metricColumns.slice(4)
-  const height = metricColumns.length > 3 ? 320 : 260
+  if (chartData.length === 0 || groups.length === 0) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        Chưa có điểm dữ liệu theo chuỗi thời gian trong khoảng đã chọn.
+      </div>
+    )
+  }
+
+  const showDots = chartData.length <= 3
+  const singleChart = groups.length === 1
+  const truncatedSeries = chartData.length >= 400
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      {lineColumns.length > 0 && (
-        <div className="h-[300px] w-full rounded-xl border border-border bg-card p-3">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
-              <XAxis dataKey="bucket" tick={{ fontSize: 11 }} minTickGap={16} />
-              <YAxis tick={{ fontSize: 11 }} width={56} tickFormatter={axisFormatter} />
-              <Tooltip
-                formatter={(value, name) => [
-                  formatReportValue(toNumber(value), metricColumns.find((column) => column.key === name)?.format),
-                  metricColumns.find((column) => column.key === name)?.label ?? name,
-                ]}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              {lineColumns.length > 1 && (
-                <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-              )}
-              {lineColumns.map((column, index) => (
-                <Line
-                  key={column.key}
-                  type="monotone"
-                  dataKey={column.key}
-                  name={column.label}
-                  stroke={PALETTE[index % PALETTE.length]}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 3 }}
-                  isAnimationActive={false}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+    <div className="space-y-2">
+      <div className={singleChart ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 gap-4 xl:grid-cols-2'}>
+        {groups.map((group) => {
+          const primaryFormat = group.columns[0]?.format
+          return (
+            <div
+              key={group.id}
+              className="rounded-xl border border-border bg-card p-4 space-y-2"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
+                <span className="text-xs text-muted-foreground">{group.unitLabel}</span>
+              </div>
 
-      {barColumns.length > 0 && (
-        <div style={{ height }} className="w-full rounded-xl border border-border bg-card p-3">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
-              <XAxis dataKey="bucket" tick={{ fontSize: 11 }} minTickGap={16} />
-              <YAxis tick={{ fontSize: 11 }} width={56} tickFormatter={axisFormatter} />
-              <Tooltip
-                formatter={(value, name) => [
-                  formatReportValue(toNumber(value), metricColumns.find((column) => column.key === name)?.format),
-                  metricColumns.find((column) => column.key === name)?.label ?? name,
-                ]}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              {barColumns.length > 1 && (
-                <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-              )}
-              {barColumns.map((column, index) => (
-                <Bar
-                  key={column.key}
-                  dataKey={column.key}
-                  name={column.label}
-                  fill={PALETTE[index % PALETTE.length]}
-                  radius={[4, 4, 0, 0]}
-                  isAnimationActive={false}
-                />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+              <div className="h-[260px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
+                    <XAxis
+                      dataKey="bucket"
+                      tick={{ fontSize: 11, fill: 'currentColor' }}
+                      className="text-muted-foreground"
+                      minTickGap={20}
+                      tickFormatter={(val: string) => formatBucketLabel(val, data.granularity)}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: 'currentColor' }}
+                      className="text-muted-foreground"
+                      width={60}
+                      tickFormatter={(val: number) => axisFormatter(val, primaryFormat)}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => (
+                        <ReportChartTooltip
+                          active={active}
+                          payload={payload as readonly CustomTooltipPayloadItem[] | undefined}
+                          label={typeof label === 'string' ? label : String(label ?? '')}
+                          columns={group.columns}
+                        />
+                      )}
+                    />
+                    {group.columns.length > 1 && (
+                      <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+                    )}
+                    {group.columns.map((column, index) => (
+                      <Line
+                        key={column.key}
+                        type="linear"
+                        dataKey={column.key}
+                        name={column.label}
+                        stroke={PALETTE[index % PALETTE.length]}
+                        strokeWidth={2}
+                        dot={showDots ? { r: 4, strokeWidth: 2 } : false}
+                        activeDot={{ r: 5 }}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {truncatedSeries && (
+        <p className="text-xs text-muted-foreground">
+          Chuỗi thời gian giới hạn tối đa 400 mốc gần nhất để biểu đồ dễ đọc.
+        </p>
       )}
     </div>
   )
 }
-
-const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2']

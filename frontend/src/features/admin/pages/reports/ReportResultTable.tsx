@@ -5,77 +5,45 @@ import { formatDateTime } from '@/lib/format.ts'
 import { Badge } from '@/features/shared/ui/Badge.tsx'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/features/shared/ui/Table.tsx'
 import { cn } from '@/lib/utils.ts'
+import { formatBucketLabel, isValidIsoDate } from './report-dates.ts'
 import { formatCell, formatReportValue } from './report-format.ts'
 
 export interface ReportResultTableProps {
   data: ReportResponse
-  /** Server đã sắp xếp theo `sortMetric`; bảng cho phép đổi và chạy lại. */
+  /** Server đã sắp xếp theo `sortMetric`; bảng cho phép đổi và chạy lại trên cấu hình đang áp dụng. */
   onSort: (metric: string) => void
   sortMetric?: string | null
   sortDesc?: boolean | null
 }
 
-function changeText(percent: number | null): { text: string; className: string } {
-  if (percent == null) {
-    return { text: '—', className: 'text-muted-foreground' }
-  }
-  const rounded = Math.round(percent * 10) / 10
-  if (rounded > 0) {
-    return { text: `▲ ${rounded}%`, className: 'text-success' }
-  }
-  if (rounded < 0) {
-    return { text: `▼ ${Math.abs(rounded)}%`, className: 'text-destructive' }
-  }
-  return { text: '0%', className: 'text-muted-foreground' }
-}
-
-/** Bảng kết quả: dòng dữ liệu, dòng tổng cộng và đối chiếu kỳ liền trước. */
+/** Bảng dữ liệu chi tiết: dòng dữ liệu, dòng tổng cộng, bộ lọc đang áp dụng và cảnh báo giới hạn. */
 export function ReportResultTable({ data, onSort, sortMetric, sortDesc }: ReportResultTableProps) {
   const [showFilters, setShowFilters] = useState(false)
   const hasTotals = Object.keys(data.totals ?? {}).length > 0
-  const hasComparison = data.comparison.length > 0
 
   return (
-    <div className="space-y-4">
-      {hasComparison && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {data.comparison.map((item) => {
-            const change = changeText(item.changePercent)
-            return (
-              <div key={item.key} className="rounded-xl border border-border bg-card p-4">
-                <p className="truncate text-xs text-muted-foreground" title={item.label}>
-                  {item.label}
-                </p>
-                <p className="mt-1 text-lg font-semibold text-foreground">
-                  {formatReportValue(item.current, item.format)}
-                </p>
-                <p className={cn('mt-0.5 text-xs font-medium', change.className)}>
-                  {change.text} · kỳ trước {formatReportValue(item.previous, item.format)}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {data.appliedFilters.length > 0 && (
-        <div className="rounded-xl border border-border bg-card p-3">
+    <section aria-label="Bảng dữ liệu chi tiết" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-foreground">Bảng dữ liệu chi tiết</h3>
+        {data.appliedFilters.length > 0 && (
           <button
             type="button"
-            className="text-sm font-medium text-foreground"
+            className="text-xs font-medium text-primary hover:underline"
             onClick={() => setShowFilters((previous) => !previous)}
+            aria-expanded={showFilters}
           >
             {showFilters ? 'Ẩn' : 'Xem'} điều kiện đang áp dụng ({data.appliedFilters.length})
           </button>
-          {showFilters && (
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {data.appliedFilters.map((filter) => (
-                <li key={`${filter.field}-${filter.operator}`}>
-                  {filter.describe}
-                </li>
-              ))}
-            </ul>
-          )}
+        )}
+      </div>
+
+      {showFilters && data.appliedFilters.length > 0 && (
+        <div className="rounded-xl border border-border bg-card p-3">
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            {data.appliedFilters.map((filter, idx) => (
+              <li key={`${filter.field}-${filter.operator}-${idx}`}>{filter.describe}</li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -88,22 +56,28 @@ export function ReportResultTable({ data, onSort, sortMetric, sortDesc }: Report
                   const sortable = column.role === 'metric'
                   const active = sortMetric === column.key
                   return (
-                    <TableHead key={column.key} className={sortable ? 'cursor-pointer' : undefined}>
+                    <TableHead
+                      key={column.key}
+                      className={cn(
+                        sortable ? 'text-right' : 'text-left',
+                        'whitespace-nowrap',
+                      )}
+                    >
                       {sortable ? (
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 hover:text-foreground"
+                          className="inline-flex items-center justify-end gap-1 font-medium hover:text-foreground focus-visible:outline-none focus-visible:underline"
                           onClick={() => onSort(column.key)}
                         >
-                          {column.label}
+                          <span>{column.label}</span>
                           {active ? (
                             sortDesc ? (
-                              <ArrowDown className="h-3.5 w-3.5" />
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                             ) : (
-                              <ArrowUp className="h-3.5 w-3.5" />
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                             )
                           ) : (
-                            <ArrowUpDown className="h-3.5 w-3.5 opacity-50" />
+                            <ArrowUpDown className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
                           )}
                         </button>
                       ) : (
@@ -117,17 +91,31 @@ export function ReportResultTable({ data, onSort, sortMetric, sortDesc }: Report
             <TableBody>
               {data.rows.map((row, index) => (
                 <TableRow key={index}>
-                  {data.columns.map((column) => (
-                    <TableCell
-                      key={column.key}
-                      className={cn(
-                        'whitespace-nowrap',
-                        column.role === 'metric' && 'text-right font-medium tabular-nums',
-                      )}
-                    >
-                      {formatCell(row, column)}
-                    </TableCell>
-                  ))}
+                  {data.columns.map((column) => {
+                    const raw = row[column.key]
+                    const isBucket = column.key === 'bucket'
+                    const display =
+                      isBucket && typeof raw === 'string' && isValidIsoDate(raw)
+                        ? formatBucketLabel(raw, data.granularity)
+                        : column.role === 'dimension' && (raw === null || raw === undefined || raw === '')
+                          ? '(Chưa xác định)'
+                          : formatCell(row, column)
+
+                    return (
+                      <TableCell
+                        key={column.key}
+                        className={cn(
+                          'whitespace-nowrap',
+                          column.role === 'metric' && 'text-right font-medium tabular-nums',
+                          column.role === 'dimension' &&
+                            (raw === null || raw === undefined || raw === '') &&
+                            'text-muted-foreground italic',
+                        )}
+                      >
+                        {display}
+                      </TableCell>
+                    )
+                  })}
                 </TableRow>
               ))}
               {hasTotals && (
@@ -156,12 +144,12 @@ export function ReportResultTable({ data, onSort, sortMetric, sortDesc }: Report
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {data.rows.length} dòng · Sinh lúc {formatDateTime(data.generatedAt)}
+          {data.rows.length.toLocaleString('vi-VN')} dòng · Dữ liệu lúc {formatDateTime(data.generatedAt)}
         </span>
         {data.truncated && (
           <Badge variant="warning">Đã cắt bớt dòng — giới hạn số dòng của báo cáo</Badge>
         )}
       </div>
-    </div>
+    </section>
   )
 }

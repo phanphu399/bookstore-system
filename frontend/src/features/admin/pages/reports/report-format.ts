@@ -1,5 +1,5 @@
 import type { ReportColumn, ReportMetricFormat } from '@/types/report.ts'
-import { formatCurrency, formatNumber } from '@/lib/format.ts'
+import { formatCurrency, formatNumber } from '../../../../lib/format.ts'
 
 /** `currency` trong backend là VND nên dùng định dạng tiền Việt Nam, không phải USD. */
 export function formatReportValue(value: unknown, format?: ReportMetricFormat | null): string {

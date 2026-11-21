@@ -12,17 +12,19 @@ import { EmptyState } from '@/features/shared/ui/EmptyState.tsx'
 import { ErrorState } from '@/features/shared/ui/ErrorState.tsx'
 import { Field } from '@/features/shared/ui/Field.tsx'
 import { Input } from '@/features/shared/ui/Input.tsx'
+import { Skeleton } from '@/features/shared/ui/Skeleton.tsx'
 import { Textarea } from '@/features/shared/ui/Textarea.tsx'
 import { formatNumber } from '@/lib/format.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
 import type { SegmentSummary } from '@/types/voucher.ts'
+import { SegmentColorDot } from './voucher-admin-ui.tsx'
 
 /** Màu badge gợi ý — backend chỉ nhận tên chữ thường theo quy ước Tailwind. */
 const COLOR_OPTIONS = ['emerald', 'blue', 'purple', 'amber', 'rose', 'slate'] as const
 
 /**
- * Quản lý phân khúc khách hàng — nền tảng cho quy tắc nhắm mã: admin gom nhóm khách rồi gắn
- * vào chiến dịch dưới dạng "chỉ nhóm này" hoặc "loại trừ nhóm này".
+ * Quản lý phân khúc khách hàng (customer_segments) phục vụ phân loại và báo cáo doanh thu theo nhóm khách.
+ * Lưu ý (V68): Quy tắc phân khúc theo từng voucher đã được gỡ; phân khúc tự động (auto) được đồng bộ theo hạng thành viên.
  */
 export function VoucherSegmentsPanel() {
   const toast = useToast()
@@ -53,7 +55,22 @@ export function VoucherSegmentsPanel() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.adminVoucherSegments })
 
   if (segments.isLoading) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Đang tải phân khúc…</p>
+    return (
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Đang tải phân khúc">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-5 w-36" />
+                <Skeleton className="h-3.5 w-48" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </div>
+            <Skeleton className="h-4 w-28" />
+          </div>
+        ))}
+      </div>
+    )
   }
 
   if (segments.isError) {
@@ -68,7 +85,7 @@ export function VoucherSegmentsPanel() {
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Phân khúc khách hàng</h2>
           <p className="text-sm text-muted-foreground">
-            Gom nhóm khách để nhắm mã giảm giá. Quy tắc “loại trừ” luôn thắng quy tắc “chỉ nhóm này”.
+            Phân loại khách hàng theo nhóm thủ công hoặc hạng thành viên tự động để phục vụ thống kê và báo cáo.
           </p>
         </div>
         <AdminButton
@@ -86,59 +103,62 @@ export function VoucherSegmentsPanel() {
         <EmptyState
           icon={Users}
           title="Chưa có phân khúc nào"
-          description="Tạo phân khúc đầu tiên — ví dụ “Khách hàng quen” — rồi gắn vào chiến dịch voucher."
+          description="Tạo phân khúc đầu tiên — ví dụ “Khách hàng quen” — để phân loại nhóm khách và theo dõi trong báo cáo."
         />
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((segment) => (
-            <li key={segment.id} className="flex flex-col gap-2 rounded-xl border bg-card p-3.5 shadow-2xs">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{segment.name}</p>
-                  {segment.description && (
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{segment.description}</p>
-                  )}
+          {items.map((segment) => {
+            const isManual = segment.buildMode === 'manual'
+            return (
+              <li key={segment.id} className="flex flex-col gap-2.5 rounded-xl border bg-card p-4 shadow-2xs transition-colors hover:border-border">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-semibold">{segment.name}</p>
+                      <Badge variant={isManual ? 'outline' : 'info'} className="text-[10px]">
+                        {isManual ? 'Thủ công' : 'Tự động'}
+                      </Badge>
+                    </div>
+                    {segment.description && (
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{segment.description}</p>
+                    )}
+                  </div>
+                  <SegmentColorDot color={segment.color} />
                 </div>
-                {segment.color && (
-                  <Badge variant="secondary" className="shrink-0">
-                    {segment.color}
-                  </Badge>
-                )}
-              </div>
 
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5" /> {formatNumber(segment.memberCount)} thành viên
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-1.5 border-t pt-2">
-                <AdminButton
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2.5"
-                  onClick={() => {
-                    setEditing(segment)
-                    setOpen(true)
-                  }}
-                >
-                  Sửa
-                </AdminButton>
-                <AdminButton
-                  variant="ghost"
-                  size="sm"
-                  disabled={segment.buildMode !== 'manual'}
-                  title={segment.buildMode !== 'manual'
-                    ? 'Phân khúc tự động — đổi tên hoặc xoá sẽ do hệ thống quản lý'
-                    : 'Xoá phân khúc'}
-                  className="h-7 px-2.5 text-destructive"
-                  onClick={() => setPendingDelete(segment)}
-                >
-                  Xoá
-                </AdminButton>
-              </div>
-            </li>
-          ))}
+                <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums font-medium text-foreground">
+                    <Users className="h-3.5 w-3.5 text-muted-foreground" /> {formatNumber(segment.memberCount)} thành viên
+                  </span>
+                  <div className="flex gap-1">
+                    <AdminButton
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2.5"
+                      onClick={() => {
+                        setEditing(segment)
+                        setOpen(true)
+                      }}
+                    >
+                      Sửa
+                    </AdminButton>
+                    <AdminButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={!isManual}
+                      title={!isManual
+                        ? 'Phân khúc tự động do hệ thống đồng bộ — không thể xoá'
+                        : 'Xoá phân khúc'}
+                      className="h-7 px-2.5 text-destructive"
+                      onClick={() => setPendingDelete(segment)}
+                    >
+                      Xoá
+                    </AdminButton>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
 

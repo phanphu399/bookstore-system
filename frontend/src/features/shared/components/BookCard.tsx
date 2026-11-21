@@ -122,7 +122,7 @@ export function BookCard({
     <div className={cn('h-full flex flex-col', className)}>
       <Link
         to={`/books/${book.slug || book.id}`}
-        className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group relative flex h-full flex-col overflow-hidden rounded-md border border-border/70 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {/* 1. Khung ảnh bìa sách (hiệu ứng gáy sách 3D nhẹ) */}
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted/60 select-none before:absolute before:inset-y-0 before:left-0 before:w-2 before:bg-gradient-to-r before:from-black/25 before:via-black/5 before:to-transparent before:z-10 before:pointer-events-none">
@@ -171,11 +171,11 @@ export function BookCard({
           {/* Badge góc trên phải: % giảm giá trước, sau đó là "Bán chạy" */}
           <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none flex flex-col items-end gap-1">
             {effectiveSalePercent != null ? (
-              <span className="inline-flex items-center rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs leading-none">
+              <span className="inline-flex items-center rounded-sm bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs leading-none">
                 -{effectiveSalePercent}%
               </span>
             ) : soldCount >= 10 ? (
-              <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs leading-none">
+              <span className="rounded-sm bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs leading-none">
                 Bán chạy
               </span>
             ) : null}
@@ -197,7 +197,7 @@ export function BookCard({
           {/* Trạng thái hết hàng */}
           {!book.inStock && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/65 backdrop-blur-2xs">
-              <span className="rounded-lg bg-destructive px-3 py-1 text-xs font-bold text-white uppercase tracking-wider shadow-lg">
+              <span className="rounded-md bg-destructive px-3 py-1 text-xs font-bold text-white uppercase tracking-wider shadow-lg">
                 Hết hàng
               </span>
             </div>
@@ -236,7 +236,7 @@ export function BookCard({
 
           {/* Cảnh báo tồn kho thật — chỉ hiện khi sắp hết hoặc đã hết hàng. */}
           {flashSale && flashSale.remaining === 0 && (
-            <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-2 py-1">
+            <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-2 py-1">
               <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
               Hết hàng
             </div>
@@ -245,7 +245,7 @@ export function BookCard({
             flashSale.remaining != null &&
             flashSale.remaining > 0 &&
             flashSale.remaining <= 5 && (
-              <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">
+              <div className="mt-2 flex items-center gap-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-md px-2 py-1">
                 <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                 Chỉ còn {flashSale.remaining} bản
               </div>
@@ -254,7 +254,7 @@ export function BookCard({
           {/* Lý do AI đề xuất (nếu có) */}
           {aiReason && (
             <div
-              className="mt-2 flex items-center gap-1 text-[10.5px] font-medium text-primary bg-primary/10 dark:bg-primary/15 px-2 py-1 rounded-lg border border-primary/20 truncate"
+              className="mt-2 flex items-center gap-1 text-[10.5px] font-medium text-primary bg-primary/10 dark:bg-primary/15 px-2 py-1 rounded-md border border-primary/20 truncate"
               title={aiReason}
             >
               <Sparkles className="h-3 w-3 shrink-0 text-primary" />

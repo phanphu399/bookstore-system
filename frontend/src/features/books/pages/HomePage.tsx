@@ -135,8 +135,8 @@ export function HomePage() {
       <div className="space-y-6 py-2 sm:space-y-8 sm:py-4">
         <div className="h-[280px] animate-pulse rounded-xl bg-muted/40 sm:h-[340px]" />
         <div className="h-24 animate-pulse rounded-xl bg-muted/40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, i) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="h-[250px] animate-pulse rounded-xl bg-muted/40" />
           ))}
         </div>

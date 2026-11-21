@@ -158,10 +158,10 @@ export function FlashSaleSection({ section, campaign }: FlashSaleSectionProps) {
       <div className="p-4">
         {isLoading ? (
           <div className="flex snap-x gap-3 overflow-x-auto no-scrollbar sm:gap-3.5">
-            {Array.from({ length: 6 }).map((_, i) => (
+            {Array.from({ length: 5 }).map((_, i) => (
               <div
                 key={i}
-                className="h-[250px] w-[45%] shrink-0 animate-pulse rounded-xl border border-border/60 bg-muted/40 sm:w-[31%] md:w-[23%] xl:w-[15.6%]"
+                className="h-[250px] w-[45%] shrink-0 animate-pulse rounded-xl border border-border/60 bg-muted/40 sm:w-[31%] md:w-[23%] xl:w-[19%]"
               />
             ))}
           </div>
@@ -176,7 +176,7 @@ export function FlashSaleSection({ section, campaign }: FlashSaleSectionProps) {
                 key={book.id}
                 book={book}
                 salePercent={salePercent}
-                className="w-[45%] shrink-0 snap-start sm:w-[31%] md:w-[23%] xl:w-[15.6%]"
+                className="w-[45%] shrink-0 snap-start sm:w-[31%] md:w-[23%] xl:w-[19%]"
               />
             ))}
           </div>

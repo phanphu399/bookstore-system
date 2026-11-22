@@ -12,6 +12,7 @@ import {
   Pencil,
   Check,
   X,
+  ChevronDown,
   MessageSquare,
   PanelLeftClose,
   PanelLeft,
@@ -94,11 +95,6 @@ function AiAssistantAvatar({
     md: 'h-4 w-4 sm:h-4.5 sm:w-4.5',
     lg: 'h-7 w-7 sm:h-8 sm:w-8',
   }
-  const dotMap = {
-    sm: 'h-2 w-2 -bottom-0.5 -right-0.5',
-    md: 'h-2 w-2 sm:h-2.5 sm:w-2.5 -bottom-0.5 -right-0.5',
-    lg: 'h-3.5 w-3.5 -bottom-1 -right-1',
-  }
 
   return (
     <div
@@ -109,12 +105,6 @@ function AiAssistantAvatar({
       )}
     >
       <Bot className={iconMap[size]} />
-      <span
-        className={cn(
-          'absolute rounded-full bg-emerald-500 ring-2 ring-background animate-pulse',
-          dotMap[size],
-        )}
-      />
     </div>
   )
 }
@@ -291,6 +281,7 @@ export function AiAssistantPage({
 
   const [searchParams, setSearchParams] = useSearchParams()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [recentOpen, setRecentOpen] = useState(true)
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [syncing, setSyncing] = useState(true)
@@ -842,28 +833,61 @@ export function AiAssistantPage({
   // Sidebar nội dung (Dùng chung Desktop & Mobile Drawer)
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col justify-between p-3.5 space-y-3">
-      <div className="space-y-2">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AiAssistantAvatar size="sm" />
+            <span className="font-bold text-sm tracking-tight text-foreground truncate">
+              NOVERA AI
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setSidebarOpen(false)}
+            className="hidden md:flex h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground rounded-lg"
+            title="Thu gọn lịch sử"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </Button>
+        </div>
+
         <Button
           type="button"
+          variant="ghost"
           onClick={handleCreateNewChat}
-          className="w-full justify-start rounded-xl font-bold gap-2 shadow-xs bg-[#3155E8] hover:bg-[#2845c4] text-white"
+          className="w-full h-auto justify-start rounded-xl px-3 py-2.5 font-semibold gap-2 bg-transparent border-0 shadow-none text-foreground hover:bg-muted/70 active:bg-muted"
         >
-          <Plus className="h-4 w-4" />
-          <span>Tư vấn sách mới</span>
+          <Plus className="h-4 w-4 shrink-0" />
+          <span className="text-xs">Tư vấn sách mới</span>
         </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-1 pr-1 text-xs">
-        <div className="px-2 py-1 font-bold text-[11px] uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-          <span>Hội thoại ({sessions.length})</span>
+        <button
+          type="button"
+          onClick={() => setRecentOpen((prev) => !prev)}
+          aria-expanded={recentOpen}
+          className="flex w-full items-center justify-between px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors rounded-lg"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span>Gần đây</span>
+            <ChevronDown
+              className={cn(
+                'h-3.5 w-3.5 transition-transform duration-200',
+                !recentOpen && '-rotate-90',
+              )}
+            />
+          </span>
           {syncing && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold normal-case tracking-normal text-[#3155E8]">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3155E8]">
               <CloudUpload className="h-3 w-3 animate-pulse" /> Đồng bộ…
             </span>
           )}
-        </div>
+        </button>
 
-        {sessions.map((session) => {
+        {recentOpen && sessions.map((session) => {
           const isActive = session.id === activeSession.id
           const isRenaming = renamingSessionId === session.id
 
@@ -871,10 +895,10 @@ export function AiAssistantPage({
             <div
               key={session.id}
               onClick={() => !isRenaming && handleSelectSession(session.id)}
-              className={`group relative flex items-center justify-between rounded-xl px-3 py-2.5 transition-all cursor-pointer ${
+              className={`group relative flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-[#3155E8]/10 text-[#3155E8] font-bold shadow-2xs border border-[#3155E8]/20'
-                  : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                  ? 'bg-muted text-foreground font-semibold'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
               }`}
             >
               {isRenaming ? (
@@ -912,24 +936,9 @@ export function AiAssistantPage({
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                    <span className="truncate text-xs">{session.title}</span>
-                  </div>
+                  <span className="truncate text-xs flex-1 min-w-0">{session.title}</span>
 
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setRenamingSessionId(session.id)
-                        setRenamingTitle(session.title)
-                      }}
-                      className="p-1 hover:text-foreground text-muted-foreground rounded hover:bg-background/80"
-                      title="Đổi tên"
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
                     <button
                       type="button"
                       onClick={(e) => handleDeleteSession(session.id, e)}
@@ -1005,62 +1014,29 @@ export function AiAssistantPage({
         )}
 
         {/* Main Assistant Chat Canvas */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">
-          {/* Header */}
-          <div className="h-14 px-4 sm:px-6 border-b shrink-0 flex items-center justify-between bg-muted/15 gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="hidden md:flex h-8 w-8 text-muted-foreground hover:text-foreground rounded-lg"
-                title={sidebarOpen ? 'Thu gọn lịch sử' : 'Mở rộng lịch sử'}
-              >
-                {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileHistoryOpen(true)}
-                className="md:hidden h-8 w-8 text-muted-foreground hover:text-foreground rounded-lg"
-                title="Lịch sử trò chuyện"
-              >
-                <MessageSquare className="h-4 w-4" />
-              </Button>
-
-              {/* Title & AI Avatar Header */}
-              <div className="flex items-center gap-2 min-w-0">
-                <AiAssistantAvatar size="sm" />
-                <div className="min-w-0">
-                  <h2 className="font-bold text-xs sm:text-sm text-foreground truncate max-w-[200px] sm:max-w-md">
-                    {activeSession.title}
-                  </h2>
-                  <p className="text-[10px] text-muted-foreground truncate hidden sm:block">
-                    Novera AI Shopping Assistant · Trợ lý mua sắm thông minh
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold px-2.5 py-0.5 border border-emerald-500/20">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Semantic AI Active
-              </span>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCreateNewChat}
-                className="h-8 px-2.5 text-xs rounded-lg gap-1 font-medium"
-                title="Tạo phiên tư vấn mới"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Mới</span>
-              </Button>
-            </div>
-          </div>
+        <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden bg-background">
+          {!sidebarOpen && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarOpen(true)}
+              className="hidden md:flex absolute top-3 left-3 z-10 h-8 w-8 text-muted-foreground hover:text-foreground rounded-lg"
+              title="Mở rộng lịch sử"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileHistoryOpen(true)}
+            className="md:hidden absolute top-3 left-3 z-10 h-8 w-8 text-muted-foreground hover:text-foreground rounded-lg"
+            title="Lịch sử trò chuyện"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </Button>
 
           {/* Scrollable Message List */}
           {/* Scrollable Message List */}
@@ -1071,36 +1047,28 @@ export function AiAssistantPage({
           >
             {activeSession.turns.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center space-y-5 py-8 max-w-lg mx-auto">
-                {/* AI Avatar lớn chào đón */}
-                <AiAssistantAvatar size="lg" className="shadow-xl ring-4 ring-[#3155E8]/15 animate-float" />
-
                 <div className="space-y-2">
                   <h3 className="font-extrabold text-lg sm:text-xl text-foreground">
-                    {isAuthenticated && user?.fullName
-                      ? `Chào ${user.fullName}! Tôi là Novera AI Shopping Assistant`
-                      : 'Chào bạn! Tôi là Novera AI Shopping Assistant'}
+                    Hàng ngàn trang sách, một gợi ý dành riêng cho bạn
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    {isAuthenticated && user?.fullName
-                      ? `Tôi đã sẵn sàng đồng hành cùng bạn. Hãy chia sẻ trình độ, ngân sách hoặc mục tiêu học tập, tôi sẽ phân tích và đề xuất danh mục sách phù hợp cho bạn.`
-                      : `Tôi hiểu sâu sắc nội dung của thư viện sách. Hãy chia sẻ trình độ, ngân sách hoặc mục tiêu học tập, tôi sẽ phân tích và đề xuất danh mục sách phù hợp cho bạn.`}
+                    Cuốn sách tiếp theo của bạn đang chờ ở đây
                   </p>
                 </div>
 
                 {/* 3 Prompts Gợi Ý Chuẩn Theo Yêu Cầu */}
                 <div className="pt-2 flex flex-col items-center gap-2.5 w-full">
-                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Zap className="h-3.5 w-3.5 text-amber-500" /> Chọn nhanh câu hỏi mẫu:
+                  <span className="text-xs font-bold text-foreground">
+                    Chọn nhanh câu hỏi mẫu:
                   </span>
                   <div className="flex flex-wrap justify-center gap-2">
                     {SUGGESTED_PROMPTS.map((prompt) => (
                       <motion.button
                         key={prompt}
                         type="button"
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.97 }}
+                        whileTap={{ scale: 0.98 }}
                         onClick={() => submitPrompt(prompt)}
-                        className="rounded-full border border-border/80 bg-card hover:bg-[#3155E8]/10 hover:border-[#3155E8]/40 hover:text-[#3155E8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-muted-foreground transition-all text-left shadow-2xs"
+                        className="rounded-full border border-border/80 bg-card hover:bg-muted/70 px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-muted-foreground transition-colors text-left shadow-2xs"
                       >
                         {prompt}
                       </motion.button>
@@ -1313,12 +1281,12 @@ export function AiAssistantPage({
             )}
           </div>
 
-          {/* Composer Sticky ở đáy */}
-          <div className="shrink-0 border-t border-border/80 bg-background/95 backdrop-blur-md p-3 sm:p-4">
+          {/* Composer tách rời ở đáy */}
+          <div className="shrink-0 px-3 pb-3 pt-1 sm:px-6 sm:pb-5 sm:pt-2">
 
             {/* Chips gợi ý câu hỏi nhanh (khi đã có hội thoại) */}
             {activeSession.turns.length > 0 && (
-              <div className="mb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <div className="mx-auto mb-2 flex w-full max-w-3xl items-center gap-1.5 overflow-x-auto scrollbar-none">
                 <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-muted-foreground">
                   <Zap className="h-3 w-3 text-amber-500" /> Gợi ý:
                 </span>
@@ -1329,7 +1297,7 @@ export function AiAssistantPage({
                     whileTap={{ scale: 0.96 }}
                     onClick={() => submitPrompt(prompt)}
                     disabled={mutation.isPending}
-                    className="shrink-0 rounded-full border border-border/80 bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-[#3155E8]/10 hover:border-[#3155E8]/40 hover:text-[#3155E8]"
+                    className="shrink-0 rounded-full border border-border/80 bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
                   >
                     {prompt}
                   </motion.button>
@@ -1339,7 +1307,7 @@ export function AiAssistantPage({
 
             {/* Chips ảnh/file đang chờ phân tích */}
             {pendingAttachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5">
+              <div className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap gap-1.5">
                 {pendingAttachments.map((att) => (
                   <span
                     key={att.id}
@@ -1373,8 +1341,11 @@ export function AiAssistantPage({
               </div>
             )}
 
-            {/* Input Composer */}
-            <form onSubmit={handleSubmit} className="flex gap-2">
+            {/* Input Composer dạng thanh pill tách rời */}
+            <form
+              onSubmit={handleSubmit}
+              className="mx-auto flex w-full max-w-3xl items-center gap-1.5 rounded-full border border-border/70 bg-muted/70 dark:bg-muted/50 px-2.5 py-1.5 shadow-sm transition-colors"
+            >
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1389,7 +1360,7 @@ export function AiAssistantPage({
                 size="icon"
                 disabled={!isAuthenticated || mutation.isPending || pendingAttachments.length >= MAX_ATTACHMENTS}
                 onClick={() => fileInputRef.current?.click()}
-                className="h-11 w-11 shrink-0 rounded-xl text-muted-foreground hover:text-[#3155E8] hover:bg-[#3155E8]/10"
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-background/70"
                 title={
                   isAuthenticated
                     ? 'Đính kèm ảnh hoặc file (Ảnh/PDF/TXT — AI phân tích nội dung)'
@@ -1398,25 +1369,30 @@ export function AiAssistantPage({
               >
                 <Paperclip className="h-4 w-4" />
               </Button>
-              <MicButton onTranscript={handleVoiceTranscript} className="rounded-xl h-11 w-11" title="Hỏi AI bằng giọng nói" />
               <Input
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 maxLength={500}
-                placeholder="Nhập câu hỏi tìm sách (VD: Tìm sách cho sinh viên IT, sách Java, dưới 200k)..."
+                placeholder="Hỏi Novera AI về sách bạn muốn tìm…"
                 disabled={mutation.isPending}
-                className="h-11 rounded-xl bg-background border-border/80 text-sm shadow-2xs focus-visible:ring-[#3155E8]"
+                className="h-9 flex-1 bg-transparent border-0 px-2 text-sm text-foreground placeholder:text-muted-foreground shadow-none hover:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
+              <MicButton
+                onTranscript={handleVoiceTranscript}
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-background/70"
+                title="Hỏi AI bằng giọng nói"
               />
               <Button
                 type="submit"
-                size="default"
+                size="icon"
                 disabled={!query.trim() || mutation.isPending}
                 loading={mutation.isPending}
-                className="h-11 px-5 rounded-xl font-bold bg-[#3155E8] hover:bg-[#2845c4] text-white shrink-0 shadow-md shadow-[#3155E8]/20 transition-transform active:scale-95"
+                className="h-9 w-9 shrink-0 rounded-full bg-[#3155E8] hover:bg-[#2845c4] text-white transition-transform active:scale-95 disabled:bg-muted disabled:text-muted-foreground"
+                title="Gửi câu hỏi"
+                aria-label="Gửi câu hỏi"
               >
-                <Send className="h-4 w-4 mr-1 sm:mr-1.5" />
-                <span className="hidden sm:inline">Hỏi AI</span>
+                <Send className="h-4 w-4" />
               </Button>
             </form>
           </div>

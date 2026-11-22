@@ -10,7 +10,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { ReportColumn, ReportMetricFormat, ReportResponse } from '@/types/report.ts'
+import type {
+  ReportColumn,
+  ReportGranularity,
+  ReportMetricFormat,
+  ReportResponse,
+} from '@/types/report.ts'
 import { GRANULARITY_LABELS } from '@/types/report.ts'
 import { formatBucketLabel, formatDateVi, isValidIsoDate } from './report-dates.ts'
 import { formatReportValue } from './report-format.ts'
@@ -23,7 +28,6 @@ export interface ReportChartsProps {
 
 interface ChartGroup {
   id: string
-  title: string
   unitLabel: string
   columns: ReportColumn[]
 }
@@ -72,7 +76,6 @@ function groupMetricsByUnit(metricColumns: ReportColumn[]): ChartGroup[] {
   if (currencyCols.length > 0) {
     groups.push({
       id: 'currency',
-      title: 'Xu hướng giá trị tiền tệ',
       unitLabel: 'Đơn vị: VND',
       columns: currencyCols,
     })
@@ -80,20 +83,32 @@ function groupMetricsByUnit(metricColumns: ReportColumn[]): ChartGroup[] {
   if (countCols.length > 0) {
     groups.push({
       id: 'count',
-      title: 'Xu hướng số lượng',
-      unitLabel: 'Đơn vị: lượt / đơn / cuốn',
+      unitLabel: 'Đơn vị: số lượng',
       columns: countCols,
     })
   }
   if (ratioCols.length > 0) {
+    const allPercent = ratioCols.every((c) => c.format === 'percent')
+    const allRating = ratioCols.every((c) => c.format === 'rating')
     groups.push({
       id: 'ratio',
-      title: 'Xu hướng tỉ lệ & trung bình',
-      unitLabel: 'Đơn vị: %, điểm hoặc giá trị TB',
+      unitLabel: allPercent
+        ? 'Đơn vị: %'
+        : allRating
+          ? 'Đơn vị: điểm (sao)'
+          : 'Đơn vị: %, điểm hoặc TB',
       columns: ratioCols,
     })
   }
   return groups
+}
+
+function buildChartTitle(columns: ReportColumn[], granularity: ReportGranularity): string {
+  const metricNames = columns.map((column) => column.label).join(', ')
+  const granularityLabel = GRANULARITY_LABELS[granularity]?.toLowerCase() ?? ''
+  return granularityLabel
+    ? `Biểu đồ ${metricNames} ${granularityLabel}`
+    : `Biểu đồ ${metricNames}`
 }
 
 interface CustomTooltipPayloadItem {
@@ -206,15 +221,10 @@ export function ReportCharts({ data }: ReportChartsProps) {
         {groups.map((group) => {
           const primaryFormat = group.columns[0]?.format
           return (
-            <div
+            <figure
               key={group.id}
               className="rounded-xl border border-border bg-card p-4 space-y-2"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
-                <span className="text-xs text-muted-foreground">{group.unitLabel}</span>
-              </div>
-
               <div className="h-[260px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
@@ -262,7 +272,14 @@ export function ReportCharts({ data }: ReportChartsProps) {
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+
+              <figcaption className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 pt-1 text-center">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {buildChartTitle(group.columns, data.granularity)}
+                </h3>
+                <span className="text-xs text-muted-foreground">({group.unitLabel})</span>
+              </figcaption>
+            </figure>
           )
         })}
       </div>

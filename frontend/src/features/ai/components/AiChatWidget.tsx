@@ -71,24 +71,18 @@ export function AiChatWidget({
             if (event.target === event.currentTarget) setOpen(false)
           }}
         >
-          <div className="flex h-full w-full flex-col overflow-hidden bg-background shadow-2xl sm:h-[85vh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-border/80">
-            <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4">
-              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-bold text-foreground">
-                <Bot className="h-4 w-4 shrink-0 text-primary" />
-                <span className="truncate">Trợ lý AI tư vấn sách</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Đóng chat AI"
-                className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground',
-                  'transition-colors hover:bg-muted hover:text-foreground',
-                )}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+          <div className="relative flex h-full w-full flex-col overflow-hidden bg-background shadow-2xl sm:h-[85vh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-border/80">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Đóng chat AI"
+              className={cn(
+                'absolute top-3 right-3 z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground',
+                'transition-colors hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <X className="h-4 w-4" />
+            </button>
 
             <div className="min-h-0 flex-1">
               <AiAssistantPage variant="embed" initialPrompt={prompt} />

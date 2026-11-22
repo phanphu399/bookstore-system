@@ -12,6 +12,7 @@ import {
   Pencil,
   Check,
   X,
+  ChevronDown,
   MessageSquare,
   PanelLeftClose,
   PanelLeft,
@@ -280,6 +281,7 @@ export function AiAssistantPage({
 
   const [searchParams, setSearchParams] = useSearchParams()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [recentOpen, setRecentOpen] = useState(true)
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [syncing, setSyncing] = useState(true)
@@ -855,24 +857,37 @@ export function AiAssistantPage({
           type="button"
           variant="ghost"
           onClick={handleCreateNewChat}
-          className="w-full justify-start rounded-xl font-semibold gap-2 bg-transparent border-0 shadow-none text-foreground hover:bg-muted/70 active:bg-muted"
+          className="w-full h-auto justify-start rounded-xl px-3 py-2.5 font-semibold gap-2 bg-transparent border-0 shadow-none text-foreground hover:bg-muted/70 active:bg-muted"
         >
-          <Plus className="h-4 w-4" />
-          <span>Tư vấn sách mới</span>
+          <Plus className="h-4 w-4 shrink-0" />
+          <span className="text-xs">Tư vấn sách mới</span>
         </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-1 pr-1 text-xs">
-        <div className="px-2 py-1 font-bold text-[11px] uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-          <span>Gần đây</span>
+        <button
+          type="button"
+          onClick={() => setRecentOpen((prev) => !prev)}
+          aria-expanded={recentOpen}
+          className="flex w-full items-center justify-between px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors rounded-lg"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span>Gần đây</span>
+            <ChevronDown
+              className={cn(
+                'h-3.5 w-3.5 transition-transform duration-200',
+                !recentOpen && '-rotate-90',
+              )}
+            />
+          </span>
           {syncing && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold normal-case tracking-normal text-[#3155E8]">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3155E8]">
               <CloudUpload className="h-3 w-3 animate-pulse" /> Đồng bộ…
             </span>
           )}
-        </div>
+        </button>
 
-        {sessions.map((session) => {
+        {recentOpen && sessions.map((session) => {
           const isActive = session.id === activeSession.id
           const isRenaming = renamingSessionId === session.id
 
@@ -1266,12 +1281,12 @@ export function AiAssistantPage({
             )}
           </div>
 
-          {/* Composer Sticky ở đáy */}
-          <div className="shrink-0 border-t border-border/80 bg-background/95 backdrop-blur-md p-3 sm:p-4">
+          {/* Composer tách rời ở đáy */}
+          <div className="shrink-0 px-3 pb-3 pt-1 sm:px-6 sm:pb-5 sm:pt-2">
 
             {/* Chips gợi ý câu hỏi nhanh (khi đã có hội thoại) */}
             {activeSession.turns.length > 0 && (
-              <div className="mb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <div className="mx-auto mb-2 flex w-full max-w-3xl items-center gap-1.5 overflow-x-auto scrollbar-none">
                 <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-muted-foreground">
                   <Zap className="h-3 w-3 text-amber-500" /> Gợi ý:
                 </span>
@@ -1282,7 +1297,7 @@ export function AiAssistantPage({
                     whileTap={{ scale: 0.96 }}
                     onClick={() => submitPrompt(prompt)}
                     disabled={mutation.isPending}
-                    className="shrink-0 rounded-full border border-border/80 bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-[#3155E8]/10 hover:border-[#3155E8]/40 hover:text-[#3155E8]"
+                    className="shrink-0 rounded-full border border-border/80 bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
                   >
                     {prompt}
                   </motion.button>
@@ -1292,7 +1307,7 @@ export function AiAssistantPage({
 
             {/* Chips ảnh/file đang chờ phân tích */}
             {pendingAttachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5">
+              <div className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap gap-1.5">
                 {pendingAttachments.map((att) => (
                   <span
                     key={att.id}
@@ -1326,8 +1341,11 @@ export function AiAssistantPage({
               </div>
             )}
 
-            {/* Input Composer */}
-            <form onSubmit={handleSubmit} className="flex gap-2">
+            {/* Input Composer dạng thanh pill tách rời */}
+            <form
+              onSubmit={handleSubmit}
+              className="mx-auto flex w-full max-w-3xl items-center gap-1.5 rounded-full border border-border/70 bg-muted/70 dark:bg-muted/50 px-2.5 py-1.5 shadow-sm transition-colors"
+            >
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1342,7 +1360,7 @@ export function AiAssistantPage({
                 size="icon"
                 disabled={!isAuthenticated || mutation.isPending || pendingAttachments.length >= MAX_ATTACHMENTS}
                 onClick={() => fileInputRef.current?.click()}
-                className="h-11 w-11 shrink-0 rounded-xl text-muted-foreground hover:text-[#3155E8] hover:bg-[#3155E8]/10"
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-background/70"
                 title={
                   isAuthenticated
                     ? 'Đính kèm ảnh hoặc file (Ảnh/PDF/TXT — AI phân tích nội dung)'
@@ -1351,22 +1369,26 @@ export function AiAssistantPage({
               >
                 <Paperclip className="h-4 w-4" />
               </Button>
-              <MicButton onTranscript={handleVoiceTranscript} className="rounded-xl h-11 w-11" title="Hỏi AI bằng giọng nói" />
               <Input
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 maxLength={500}
-                placeholder="Nhập câu hỏi tìm sách (VD: Tìm sách cho sinh viên IT, sách Java, dưới 200k)..."
+                placeholder="Hỏi Novera AI về sách bạn muốn tìm…"
                 disabled={mutation.isPending}
-                className="h-11 rounded-xl bg-muted/40 border-0 text-sm shadow-none hover:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="h-9 flex-1 bg-transparent border-0 px-2 text-sm text-foreground placeholder:text-muted-foreground shadow-none hover:border-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
+              <MicButton
+                onTranscript={handleVoiceTranscript}
+                className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-background/70"
+                title="Hỏi AI bằng giọng nói"
               />
               <Button
                 type="submit"
                 size="icon"
                 disabled={!query.trim() || mutation.isPending}
                 loading={mutation.isPending}
-                className="h-11 w-11 rounded-xl bg-[#3155E8] hover:bg-[#2845c4] text-white shrink-0 shadow-md shadow-[#3155E8]/20 transition-transform active:scale-95"
+                className="h-9 w-9 shrink-0 rounded-full bg-[#3155E8] hover:bg-[#2845c4] text-white transition-transform active:scale-95 disabled:bg-muted disabled:text-muted-foreground"
                 title="Gửi câu hỏi"
                 aria-label="Gửi câu hỏi"
               >

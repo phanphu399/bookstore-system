@@ -310,10 +310,10 @@ export function OrdersPage() {
       {orders.isLoading ? (
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="rounded-2xl border border-border/80 bg-card p-5 space-y-4">
+            <div key={index} className="border border-border/80 bg-card p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-6 w-24 rounded-full" />
+                <Skeleton className="h-6 w-24 rounded-none" />
               </div>
               <div className="flex items-center gap-3">
                 <Skeleton className="h-20 w-16 rounded-xl" />
@@ -343,7 +343,7 @@ export function OrdersPage() {
           }
         />
       ) : filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-border/80 bg-card p-10 text-center space-y-3">
+        <div className="border border-border/80 bg-card p-10 text-center space-y-3">
           <Package className="h-10 w-10 text-muted-foreground/60 mx-auto" />
           <h3 className="font-bold text-base text-foreground">Không tìm thấy đơn hàng phù hợp</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
@@ -368,7 +368,7 @@ export function OrdersPage() {
           {filteredItems.map((order) => (
             <div
               key={order.id}
-              className="group rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all hover:border-primary/40 hover:shadow-md space-y-4"
+              className="border border-border/80 bg-card p-4 sm:p-5 space-y-4"
             >
               {/* Header: Mã đơn + Ngày đặt + Status badge */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 pb-3">
@@ -387,7 +387,7 @@ export function OrdersPage() {
                   </span>
                 </div>
                 <div>
-                  <StatusBadge status={order.status} />
+                  <StatusBadge status={order.status} showDot={false} className="rounded-none" />
                 </div>
               </div>
 

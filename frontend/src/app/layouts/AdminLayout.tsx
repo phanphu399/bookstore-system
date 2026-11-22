@@ -28,10 +28,20 @@ import {
 import { STOREFRONT_HOME } from '@/lib/storefront-links.ts'
 import { cn } from '@/lib/utils.ts'
 
+function navLinkClass(isActive: boolean, collapsed: boolean): string {
+  return cn(
+    'group flex items-center rounded-xl text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
+    isActive
+      ? 'bg-accent text-accent-foreground font-semibold shadow-2xs'
+      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+  )
+}
+
 /**
  * AdminLayout — Chuẩn SaaS Dashboard 2026:
  * - Layout hoàn toàn độc lập (Standalone 100vh Full Viewport).
- * - Left Sidebar phong cách Dark Slate sang trọng, hỗ trợ thu gọn (Collapsible).
+ * - Left Sidebar đồng bộ theo theme sáng/tối, hỗ trợ thu gọn (Collapsible).
  * - Topbar phẳng với Breadcrumb động, tìm kiếm nhanh, Dark/Light Mode, Thông báo.
  * - Content Area cuộn độc lập với nền xám dịu mắt, padding khoa học.
  */
@@ -90,26 +100,26 @@ export function AdminLayout() {
   return (
     <div className="flex h-screen w-full max-w-full min-w-0 overflow-hidden bg-slate-100/70 font-sans text-slate-900 dark:text-slate-100 antialiased dark:bg-slate-950 dark:text-slate-100">
       {/* ========================================================================= */}
-      {/* 1. DESKTOP LEFT SIDEBAR (Dark Slate Theme, Collapsible)                    */}
+      {/* 1. DESKTOP LEFT SIDEBAR (Theme-aware Light/Dark, Collapsible)              */}
       {/* ========================================================================= */}
       <aside
         className={cn(
-          'hidden shrink-0 flex-col border-r border-slate-800/80 bg-[#0B0F19] text-slate-300 transition-all duration-300 ease-in-out lg:flex',
+          'hidden shrink-0 flex-col border-r border-border bg-card text-card-foreground transition-all duration-300 ease-in-out lg:flex',
           isCollapsed ? 'w-20' : 'w-64',
         )}
       >
         {/* Brand / Logo Header */}
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800/70 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
           <Link to="/admin" className="flex items-center gap-3 overflow-hidden">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-primary via-indigo-600 to-blue-500 text-white shadow-md shadow-primary/25">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white shadow-md shadow-indigo-500/20">
               <Shield className="h-5 w-5" />
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
-                <span className="block font-serif text-base font-bold tracking-tight text-white">
-                  NOVERA <span className="text-primary font-sans text-xs uppercase tracking-wider font-extrabold">Admin</span>
+                <span className="block font-serif text-base font-bold tracking-tight text-foreground">
+                  NOVERA <span className="text-accent-foreground font-sans text-xs uppercase tracking-wider font-extrabold">Admin</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Trung tâm điều khiển
                 </span>
@@ -121,7 +131,7 @@ export function AdminLayout() {
               type="button"
               onClick={() => setIsCollapsed(true)}
               title="Thu gọn menu"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -129,7 +139,7 @@ export function AdminLayout() {
         </div>
 
         {/* Navigation Menu Groups (Scrollable) — trang chủ đứng độc lập, sau đó 4 nhóm */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           <div className="space-y-1.5">
             {(() => {
               const Icon = ADMIN_HOME.icon
@@ -138,15 +148,7 @@ export function AdminLayout() {
                   to={ADMIN_HOME.to}
                   end={ADMIN_HOME.end}
                   title={isCollapsed ? ADMIN_HOME.label : undefined}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center rounded-xl text-sm font-medium transition-all duration-200',
-                      isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
-                      isActive
-                        ? 'bg-gradient-to-r from-primary to-indigo-600 text-white shadow-sm shadow-primary/30 font-semibold'
-                        : 'text-slate-400 hover:bg-slate-800/70 hover:text-white',
-                    )
-                  }
+                  className={({ isActive }) => navLinkClass(isActive, isCollapsed)}
                 >
                   <Icon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-110" />
                   {!isCollapsed && <span className="flex-1 truncate">{ADMIN_HOME.label}</span>}
@@ -158,11 +160,11 @@ export function AdminLayout() {
           {ADMIN_NAV_GROUPS.map((group) => (
             <div key={group.title} className="space-y-1.5">
               {!isCollapsed ? (
-                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                   {group.title}
                 </div>
               ) : (
-                <div className="my-2 border-t border-slate-800/60" />
+                <div className="my-2 border-t border-border" />
               )}
 
               {group.items.map((item) => {
@@ -173,15 +175,7 @@ export function AdminLayout() {
                     to={item.to}
                     end={item.end}
                     title={isCollapsed ? item.label : undefined}
-                    className={({ isActive }) =>
-                      cn(
-                        'group flex items-center rounded-xl text-sm font-medium transition-all duration-200',
-                        isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5',
-                        isActive
-                          ? 'bg-gradient-to-r from-primary to-indigo-600 text-white shadow-sm shadow-primary/30 font-semibold'
-                          : 'text-slate-400 hover:bg-slate-800/70 hover:text-white',
-                      )
-                    }
+                    className={({ isActive }) => navLinkClass(isActive, isCollapsed)}
                   >
                     <Icon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-110" />
                     {!isCollapsed && <span className="flex-1 truncate">{item.label}</span>}
@@ -193,14 +187,14 @@ export function AdminLayout() {
         </div>
 
         {/* Sidebar Footer (Return to Store & User Profile) */}
-        <div className="shrink-0 border-t border-slate-800/80 p-3 space-y-2.5 bg-[#090D15]">
+        <div className="shrink-0 border-t border-border p-3 space-y-2.5 bg-muted/30">
           {/* Nút bung rộng khi đang thu gọn */}
           {isCollapsed && (
             <button
               type="button"
               onClick={() => setIsCollapsed(false)}
               title="Mở rộng menu"
-              className="flex w-full items-center justify-center rounded-xl p-2.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+              className="flex w-full items-center justify-center rounded-xl p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </button>
@@ -209,7 +203,7 @@ export function AdminLayout() {
           {/* Admin User Card */}
           <div
             className={cn(
-              'flex items-center rounded-xl bg-slate-800/50 border border-slate-800/60',
+              'flex items-center rounded-xl bg-muted/50 border border-border/70',
               isCollapsed ? 'justify-center p-2' : 'justify-between p-2.5 gap-2',
             )}
           >
@@ -222,10 +216,10 @@ export function AdminLayout() {
               />
               {!isCollapsed && (
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-white">
+                  <p className="truncate text-xs font-semibold text-foreground">
                     {user?.fullName ?? 'Quản trị viên'}
                   </p>
-                  <p className="truncate text-[10px] text-slate-400">
+                  <p className="truncate text-[10px] text-muted-foreground">
                     {adminRoleLabel(user?.roles?.[0])}
                   </p>
                 </div>
@@ -238,7 +232,7 @@ export function AdminLayout() {
               onClick={onLogout}
               title="Đăng xuất"
               className={cn(
-                'flex items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/20 hover:text-rose-400 transition-colors shrink-0',
+                'flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors shrink-0',
                 isCollapsed ? 'h-8 w-full' : 'h-7 w-7',
               )}
             >
@@ -257,19 +251,19 @@ export function AdminLayout() {
             className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative flex w-[min(18rem,84vw)] flex-col bg-[#0B0F19] text-slate-300 shadow-2xl z-10">
+          <div className="relative flex w-[min(18rem,84vw)] flex-col border-r border-border bg-card text-card-foreground shadow-2xl z-10">
             {/* Header */}
-            <div className="safe-area-top flex min-h-16 items-center justify-between border-b border-slate-800/80 px-4">
+            <div className="safe-area-top flex min-h-16 items-center justify-between border-b border-border px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-indigo-600 text-white">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white">
                   <Shield className="h-5 w-5" />
                 </div>
-                <span className="font-serif font-bold text-white text-base">NOVERA Admin</span>
+                <span className="font-serif font-bold text-foreground text-base">NOVERA Admin</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -285,14 +279,7 @@ export function AdminLayout() {
                       to={ADMIN_HOME.to}
                       end={ADMIN_HOME.end}
                       onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-primary text-white font-semibold shadow-sm'
-                            : 'text-slate-400 hover:bg-slate-800/70 hover:text-white',
-                        )
-                      }
+                      className={({ isActive }) => navLinkClass(isActive, false)}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="flex-1 truncate">{ADMIN_HOME.label}</span>
@@ -303,7 +290,7 @@ export function AdminLayout() {
 
               {ADMIN_NAV_GROUPS.map((group) => (
                 <div key={group.title} className="space-y-1">
-                  <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
                     {group.title}
                   </div>
                   {group.items.map((item) => {
@@ -314,14 +301,7 @@ export function AdminLayout() {
                         to={item.to}
                         end={item.end}
                         onClick={() => setMobileOpen(false)}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors',
-                            isActive
-                              ? 'bg-primary text-white font-semibold shadow-sm'
-                              : 'text-slate-400 hover:bg-slate-800/70 hover:text-white',
-                          )
-                        }
+                        className={({ isActive }) => navLinkClass(isActive, false)}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
                         <span className="flex-1 truncate">{item.label}</span>
@@ -333,7 +313,7 @@ export function AdminLayout() {
             </div>
 
             {/* Mobile Footer */}
-            <div className="border-t border-slate-800/80 p-4 bg-[#090D15]">
+            <div className="border-t border-border p-4 bg-muted/30">
               <Button
                 variant="destructive"
                 size="sm"

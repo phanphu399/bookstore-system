@@ -378,7 +378,7 @@ export function AdminOrdersPage() {
                 variant="default"
                 loading={bulkPending}
                 onClick={() => handleBulkAdvance('CONFIRMED')}
-                className="gap-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 rounded-xl"
+                className="gap-1.5 text-xs font-medium rounded-lg"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Xác nhận {selectedPendingCount} đơn chờ
@@ -388,10 +388,10 @@ export function AdminOrdersPage() {
             {selectedConfirmedCount > 0 && (
               <AdminButton
                 size="sm"
-                variant="default"
+                variant="secondary"
                 loading={bulkPending}
                 onClick={() => handleBulkAdvance('SHIPPING')}
-                className="gap-1.5 text-xs font-semibold bg-purple-600 hover:bg-purple-700 rounded-xl"
+                className="gap-1.5 border border-border text-xs font-medium rounded-lg"
               >
                 <Truck className="h-3.5 w-3.5" />
                 Giao {selectedConfirmedCount} đơn đã xác nhận
@@ -456,9 +456,9 @@ export function AdminOrdersPage() {
                   <TableHead className="font-bold">Mã đơn & Ngày</TableHead>
                   <TableHead className="font-bold">Khách hàng</TableHead>
                   <TableHead className="font-bold">Sản phẩm trong kiện</TableHead>
-                  <TableHead className="font-bold">Tổng tiền & PTTT</TableHead>
-                  <TableHead className="font-bold">Trạng thái</TableHead>
-                  <TableHead className="text-right font-bold min-w-[200px]">Duyệt quy trình</TableHead>
+                  <TableHead scope="col" className="font-semibold">Tổng tiền & PTTT</TableHead>
+                  <TableHead scope="col" className="font-semibold">Trạng thái</TableHead>
+                  <TableHead scope="col" className="text-left font-semibold w-[224px]">Duyệt quy trình</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -549,12 +549,12 @@ export function AdminOrdersPage() {
                         </div>
                         <div className="mt-1">
                           {order.paymentMethod === 'BANK_TRANSFER' ? (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 text-[10px] font-semibold border border-blue-500/20">
-                              <QrCode className="h-2.5 w-2.5" /> VietQR Sacombank
+                            <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              <QrCode className="h-3 w-3" /> VietQR Sacombank
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 text-[10px] font-semibold border border-amber-500/20">
-                              <CreditCard className="h-2.5 w-2.5" /> Thu COD
+                            <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              <CreditCard className="h-3 w-3" /> Thu COD
                             </span>
                           )}
                         </div>
@@ -565,100 +565,101 @@ export function AdminOrdersPage() {
                         <StatusBadge status={order.status} type="order" />
                       </TableCell>
 
-                      {/* Nút duyệt trạng thái tuần tự */}
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Bước 1: PENDING -> CONFIRMED */}
-                          {order.status === 'PENDING' && (
-                            <>
+                      {/* Nút duyệt trạng thái tuần tự — căn trái với các slot cố định để thẳng hàng giữa các dòng */}
+                      <TableCell className="text-left">
+                        <div className="flex items-center gap-1.5">
+                          {/* Slot 1: Hành động chính */}
+                          <div className="w-[108px] shrink-0">
+                            {order.status === 'PENDING' && (
                               <AdminButton
                                 size="sm"
                                 variant="default"
                                 disabled={isUpdating}
                                 onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'CONFIRMED' })}
-                                className="h-7 px-2.5 text-xs font-semibold gap-1 rounded-lg bg-blue-600 hover:bg-blue-700"
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-2xs"
                                 title="Xác nhận đơn hàng"
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Xác nhận
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Xác nhận</span>
                               </AdminButton>
+                            )}
+                            {order.status === 'CONFIRMED' && (
                               <AdminButton
                                 size="sm"
-                                variant="outline"
-                                disabled={isUpdating}
-                                onClick={() => setCancelTargetId(order.id)}
-                                className="h-7 px-2 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 rounded-lg"
-                                title="Huỷ đơn hàng"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                              </AdminButton>
-                            </>
-                          )}
-
-                          {/* Bước 2: CONFIRMED -> SHIPPING */}
-                          {order.status === 'CONFIRMED' && (
-                            <>
-                              <AdminButton
-                                size="sm"
-                                variant="default"
+                                variant="secondary"
                                 disabled={isUpdating}
                                 onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'SHIPPING' })}
-                                className="h-7 px-2.5 text-xs font-semibold gap-1 rounded-lg bg-purple-600 hover:bg-purple-700"
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium"
                                 title="Bắt đầu giao hàng cho shipper"
                               >
-                                <Truck className="h-3.5 w-3.5" />
-                                Giao hàng
+                                <Truck className="h-3.5 w-3.5 shrink-0" />
+                                <span>Giao hàng</span>
                               </AdminButton>
+                            )}
+                            {order.status === 'SHIPPING' && (
                               <AdminButton
                                 size="sm"
                                 variant="outline"
                                 disabled={isUpdating}
-                                onClick={() => setCancelTargetId(order.id)}
-                                className="h-7 px-2 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 rounded-lg"
-                                title="Huỷ đơn hàng"
+                                onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'DELIVERED' })}
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg border-emerald-600/30 bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                                title="Xác nhận shipper đã giao hàng thành công"
                               >
-                                <XCircle className="h-3.5 w-3.5" />
+                                <PackageCheck className="h-3.5 w-3.5 shrink-0" />
+                                <span>Đã giao</span>
                               </AdminButton>
-                            </>
-                          )}
+                            )}
+                            {(order.status === 'DELIVERED' || order.status === 'CANCELLED') && (
+                              <span className="pl-2 text-xs text-muted-foreground/50">—</span>
+                            )}
+                          </div>
 
-                          {/* Bước 3: SHIPPING -> DELIVERED */}
-                          {order.status === 'SHIPPING' && (
-                            <AdminButton
-                              size="sm"
-                              variant="default"
-                              disabled={isUpdating}
-                              onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'DELIVERED' })}
-                              className="h-7 px-2.5 text-xs font-semibold gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700"
-                              title="Xác nhận shipper đã giao hàng thành công"
-                            >
-                              <PackageCheck className="h-3.5 w-3.5" />
-                              Đã giao
-                            </AdminButton>
-                          )}
+                          {/* Slot 2: Huỷ đơn */}
+                          <div className="flex w-8 shrink-0 justify-center">
+                            {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
+                              <AdminButton
+                                size="sm"
+                                variant="ghost"
+                                disabled={isUpdating}
+                                onClick={() => setCancelTargetId(order.id)}
+                                className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                title="Huỷ đơn hàng"
+                                aria-label={`Huỷ đơn #${order.orderNumber}`}
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </AdminButton>
+                            )}
+                          </div>
 
-                          {/* Xem nhanh popup mã QR VietQR */}
-                          {order.paymentMethod === 'BANK_TRANSFER' &&
-                            order.status !== 'CANCELLED' &&
-                            order.status !== 'DELIVERED' && (
-                            <AdminButton
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setQrModalOrder(order)}
-                              className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-lg"
-                              title="Xem nhanh mã QR Sacombank"
-                            >
-                              <QrCode className="h-3.5 w-3.5" />
-                            </AdminButton>
-                          )}
+                          {/* Slot 3: Xem nhanh mã VietQR */}
+                          <div className="flex w-8 shrink-0 justify-center">
+                            {order.paymentMethod === 'BANK_TRANSFER' &&
+                              order.status !== 'CANCELLED' &&
+                              order.status !== 'DELIVERED' && (
+                              <AdminButton
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setQrModalOrder(order)}
+                                className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                title="Xem nhanh mã QR Sacombank"
+                                aria-label={`Xem mã QR đơn #${order.orderNumber}`}
+                              >
+                                <QrCode className="h-4 w-4" />
+                              </AdminButton>
+                            )}
+                          </div>
 
-                          {/* Link sang trang chi tiết */}
+                          {/* Slot 4: Chi tiết đơn */}
                           <Link
                             to={`/admin/orders/${order.id}`}
-                            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'h-7 px-2 text-xs rounded-lg')}
+                            className={cn(
+                              buttonVariants({ variant: 'ghost', size: 'sm' }),
+                              'ml-auto h-8 w-8 rounded-lg p-0 text-muted-foreground hover:text-foreground',
+                            )}
                             title="Xem chi tiết đơn hàng"
+                            aria-label={`Xem chi tiết đơn #${order.orderNumber}`}
                           >
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight className="h-4 w-4" />
                           </Link>
                         </div>
                       </TableCell>

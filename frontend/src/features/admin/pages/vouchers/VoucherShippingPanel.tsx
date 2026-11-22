@@ -9,7 +9,9 @@ import { Badge } from '@/features/shared/ui/Badge.tsx'
 import { ErrorState } from '@/features/shared/ui/ErrorState.tsx'
 import { Field } from '@/features/shared/ui/Field.tsx'
 import { Input } from '@/features/shared/ui/Input.tsx'
+import { Skeleton } from '@/features/shared/ui/Skeleton.tsx'
 import { formatCurrency } from '@/lib/format.ts'
+import { cn } from '@/lib/utils.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
 
 /**
@@ -59,7 +61,16 @@ export function VoucherShippingPanel() {
   })
 
   if (settings.isLoading) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Đang tải cấu hình vận chuyển…</p>
+    return (
+      <div className="max-w-2xl space-y-4" aria-busy="true" aria-label="Đang tải cấu hình vận chuyển">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+        </div>
+      </div>
+    )
   }
 
   if (settings.isError) {
@@ -90,29 +101,37 @@ export function VoucherShippingPanel() {
         </p>
       </div>
 
-      <label
-        htmlFor="shipping-enabled"
-        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card p-3.5 shadow-2xs"
-      >
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-sm font-semibold">
-            <Truck className="h-4 w-4 text-muted-foreground" /> Bật thu phí vận chuyển
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-2xs">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Truck className="h-4 w-4 text-muted-foreground" />
+            <span id="shipping-enabled-label">Bật thu phí vận chuyển</span>
+            <Badge variant={enabled ? 'success' : 'secondary'}>{enabled ? 'Đang bật' : 'Đang tắt'}</Badge>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Tắt thì mọi đơn không cộng phí ship và mã miễn phí ship không có tác dụng.
-          </span>
-        </span>
-        <span className="flex items-center gap-2">
-          <Badge variant={enabled ? 'success' : 'secondary'}>{enabled ? 'Đang bật' : 'Đang tắt'}</Badge>
-          <input
-            id="shipping-enabled"
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) => setEnabled(event.target.checked)}
-            className="h-4 w-4 rounded border-input text-primary"
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-labelledby="shipping-enabled-label"
+          onClick={() => setEnabled((current) => !current)}
+          className={cn(
+            'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            enabled ? 'bg-emerald-600' : 'bg-muted-foreground/30',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+              enabled ? 'translate-x-5' : 'translate-x-0',
+            )}
           />
-        </span>
-      </label>
+        </button>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field

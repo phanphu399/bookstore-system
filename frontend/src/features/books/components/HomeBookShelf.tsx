@@ -65,7 +65,7 @@ export function HomeBookShelf({ section, fallbackQuery }: HomeBookShelfProps) {
       </div>
 
       {booksQuery.isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: query.size ?? 12 }).map((_, i) => (
             <div
               key={i}
@@ -85,7 +85,7 @@ export function HomeBookShelf({ section, fallbackQuery }: HomeBookShelfProps) {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
           {books.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}

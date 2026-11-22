@@ -25,7 +25,7 @@
   --popover-foreground: oklch(0.16 0.025 260);
 
   /* Primary: Electric Royal Indigo (Stripe/Linear modern aesthetic) */
-  --primary: oklch(0.48 0.02 260);
+  --primary: oklch(0.16 0.025 260);
   --primary-foreground: oklch(0.99 0 0);
 
   --secondary: oklch(0.96 0.02 268);

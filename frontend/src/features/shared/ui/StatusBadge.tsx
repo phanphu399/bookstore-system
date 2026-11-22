@@ -14,7 +14,7 @@ const STATUS_CONFIGS: Record<string, StatusConfig> = {
   // Order statuses
   ORDER_PENDING: { variant: 'warning', label: 'Chờ xác nhận', dotColor: 'bg-amber-500' },
   ORDER_CONFIRMED: { variant: 'info', label: 'Đã xác nhận', dotColor: 'bg-blue-500' },
-  ORDER_SHIPPING: { variant: 'purple', label: 'Đang giao hàng', dotColor: 'bg-purple-500 animate-pulse' },
+  ORDER_SHIPPING: { variant: 'purple', label: 'Đang giao hàng', dotColor: 'bg-purple-500' },
   ORDER_DELIVERED: { variant: 'success', label: 'Đã giao hàng', dotColor: 'bg-emerald-500' },
   ORDER_CANCELLED: { variant: 'destructive', label: 'Đã huỷ', dotColor: 'bg-rose-500' },
 
@@ -25,7 +25,7 @@ const STATUS_CONFIGS: Record<string, StatusConfig> = {
 
   // Document indexing statuses
   DOCUMENT_INDEXED: { variant: 'success', label: 'Đã lập chỉ mục', dotColor: 'bg-emerald-500' },
-  DOCUMENT_INDEXING: { variant: 'info', label: 'Đang lập chỉ mục', dotColor: 'bg-blue-500 animate-pulse' },
+  DOCUMENT_INDEXING: { variant: 'info', label: 'Đang lập chỉ mục', dotColor: 'bg-blue-500' },
   DOCUMENT_FAILED: { variant: 'destructive', label: 'Lỗi chỉ mục', dotColor: 'bg-rose-500' },
   DOCUMENT_PENDING: { variant: 'warning', label: 'Chờ xử lý', dotColor: 'bg-amber-500' },
 
@@ -67,9 +67,12 @@ export function StatusBadge({ status, type, className, showDot = true }: StatusB
 
   if (config) {
     return (
-      <Badge variant={config.variant} className={cn('gap-1.5', className)}>
+      <Badge
+        variant={config.variant}
+        className={cn('gap-1.5 rounded-md px-2 py-0.5 font-medium tracking-normal', className)}
+      >
         {showDot && config.dotColor && (
-          <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', config.dotColor)} />
+          <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', config.dotColor)} aria-hidden="true" />
         )}
         <span>{config.label}</span>
       </Badge>
@@ -77,7 +80,10 @@ export function StatusBadge({ status, type, className, showDot = true }: StatusB
   }
 
   return (
-    <Badge variant="secondary" className={className}>
+    <Badge
+      variant="secondary"
+      className={cn('rounded-md px-2 py-0.5 font-medium tracking-normal', className)}
+    >
       {enumLabel(status)}
     </Badge>
   )

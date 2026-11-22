@@ -36,7 +36,6 @@ import { Input } from '@/features/shared/ui/Input.tsx'
 import { PageHeader } from '@/features/shared/ui/PageHeader.tsx'
 import { Pagination } from '@/features/shared/ui/Pagination.tsx'
 import { Select } from '@/features/shared/ui/Select.tsx'
-import { TableSkeleton } from '@/features/shared/ui/Skeleton.tsx'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/features/shared/ui/Table.tsx'
 import { formatCompactVnd, formatCurrency, formatDate, formatNumber } from '@/lib/format.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
@@ -48,14 +47,17 @@ import { VoucherShippingPanel } from './vouchers/VoucherShippingPanel.tsx'
 import { VoucherStatsDialog } from './vouchers/VoucherStatsDialog.tsx'
 import {
   KpiCard,
+  RowOverflowMenu,
   VoucherFlagBadges,
   VoucherProgress,
   VoucherStatusBadge,
+  VoucherTableSkeleton,
   VoucherTypeBadge,
   voucherValueLabel,
+  type OverflowMenuItem,
 } from './vouchers/voucher-admin-ui.tsx'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE_OPTIONS = [10, 20, 50] as const
 
 type Tab = 'vouchers' | 'segments' | 'shipping'
 type StatusTab = 'ALL' | VoucherStatus
@@ -87,6 +89,7 @@ export function VouchersAdminPage() {
 
   const [tab, setTab] = useState<Tab>('vouchers')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number>(10)
   const [search, setSearch] = useState('')
   const [statusTab, setStatusTab] = useState<StatusTab>('ALL')
   const [type, setType] = useState<VoucherType | ''>('')
@@ -107,9 +110,9 @@ export function VouchersAdminPage() {
       type: type || undefined,
       status: statusTab === 'ALL' ? undefined : statusTab,
       page,
-      size: PAGE_SIZE,
+      size: pageSize,
     }),
-    [debouncedSearch, type, statusTab, page],
+    [debouncedSearch, type, statusTab, page, pageSize],
   )
 
   const overview = useQuery({
@@ -249,44 +252,73 @@ export function VouchersAdminPage() {
       />
 
       {/* ------------------- Sub-tabs ------------------- */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border/60 pb-1 no-scrollbar">
+      <div
+        role="tablist"
+        aria-label="Khu vực quản lý khuyến mãi"
+        className="flex items-center gap-1 overflow-x-auto border-b border-border no-scrollbar"
+      >
         {[
           { value: 'vouchers' as const, label: 'Mã giảm giá', icon: Ticket },
-          { value: 'segments' as const, label: 'Phân khúc', icon: Users },
-          { value: 'shipping' as const, label: 'Vận chuyển', icon: Truck },
+          { value: 'segments' as const, label: 'Phân khúc khách hàng', icon: Users },
+          { value: 'shipping' as const, label: 'Cấu hình vận chuyển', icon: Truck },
         ].map((item) => {
           const active = tab === item.value
           return (
             <button
               key={item.value}
+              id={`voucher-tab-${item.value}`}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(item.value)}
               className={cn(
-                'flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-medium transition-all duration-200 sm:text-sm',
+                'relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm',
                 active
-                  ? 'bg-primary font-semibold text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                  ? 'font-semibold text-primary after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <item.icon className="h-3.5 w-3.5" /> {item.label}
+              <item.icon className="h-4 w-4" aria-hidden="true" />
+              <span>{item.label}</span>
             </button>
           )
         })}
       </div>
 
-      {tab === 'segments' && <VoucherSegmentsPanel />}
-      {tab === 'shipping' && <VoucherShippingPanel />}
+      {tab === 'segments' && (
+        <div role="tabpanel" aria-labelledby="voucher-tab-segments">
+          <VoucherSegmentsPanel />
+        </div>
+      )}
+      {tab === 'shipping' && (
+        <div role="tabpanel" aria-labelledby="voucher-tab-shipping">
+          <VoucherShippingPanel />
+        </div>
+      )}
 
       {tab === 'vouchers' && (
-        <>
+        <div role="tabpanel" aria-labelledby="voucher-tab-vouchers" className="space-y-5">
           {/* ------------------- KPI ------------------- */}
           {overview.data && (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              <KpiCard label="Tổng mã" value={formatNumber(overview.data.total)} />
-              <KpiCard label="Đang chạy" value={formatNumber(overview.data.active)} tone="success" />
-              <KpiCard label="Chờ bắt đầu" value={formatNumber(overview.data.scheduled)} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              <KpiCard
+                label="Tổng mã"
+                value={formatNumber(overview.data.total)}
+                hint={`${formatNumber(overview.data.expired + overview.data.exhausted)} hết hạn / hết lượt`}
+              />
+              <KpiCard
+                label="Đang chạy"
+                value={formatNumber(overview.data.active)}
+                tone="success"
+                hint={`${formatNumber(overview.data.featured)} ghim trang chủ`}
+              />
+              <KpiCard label="Chờ bắt đầu" value={formatNumber(overview.data.scheduled)} tone="info" />
               <KpiCard label="Tạm dừng" value={formatNumber(overview.data.paused)} tone="warning" />
-              <KpiCard label="Hết hạn / hết lượt" value={formatNumber(overview.data.expired + overview.data.exhausted)} />
+              <KpiCard
+                label="Đã chiết khấu"
+                value={formatCompactVnd(overview.data.totalDiscountGiven)}
+                hint={`${formatNumber(overview.data.claimable)} mã nhận vào ví`}
+              />
               <KpiCard
                 label="Ngân sách còn"
                 value={
@@ -294,93 +326,187 @@ export function VouchersAdminPage() {
                     ? '—'
                     : formatCompactVnd(overview.data.budgetRemaining)
                 }
-                hint={`${formatNumber(overview.data.budgetTracked)} mã có ngân sách`}
-                tone={overview.data.budgetRemaining <= 0 ? 'danger' : 'default'}
+                hint={
+                  overview.data.budgetTracked === 0
+                    ? 'Chưa đặt ngân sách'
+                    : `${formatNumber(overview.data.budgetTracked)} mã có ngân sách`
+                }
+                tone={
+                  overview.data.budgetTracked > 0 && overview.data.budgetRemaining <= 0
+                    ? 'danger'
+                    : 'default'
+                }
               />
             </div>
           )}
 
           {/* ------------------- Bộ lọc ------------------- */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="relative w-full min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(1)
-                }}
-                placeholder="Tìm theo mã (VD: SUMMER10, BOOK2026)…"
-                aria-label="Tìm mã giảm giá"
-                className="h-10 w-full rounded-xl pl-9 pr-8"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch('')
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full min-w-[220px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
                     setPage(1)
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
-                  title="Xoá tìm kiếm"
+                  placeholder="Tìm theo mã (VD: SUMMER10, BOOK2026)…"
+                  aria-label="Tìm mã giảm giá"
+                  className="h-10 w-full rounded-xl pl-9 pr-8"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('')
+                      setPage(1)
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
+                    title="Xoá tìm kiếm"
+                    aria-label="Xoá tìm kiếm"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Select
+                value={type}
+                onChange={(event) => {
+                  setType(event.target.value as VoucherType | '')
+                  setPage(1)
+                }}
+                aria-label="Loại mã"
+                className="h-10 rounded-xl text-xs sm:w-48 sm:text-sm"
+              >
+                <option value="">Mọi hình thức</option>
+                {TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                value={String(pageSize)}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value))
+                  setPage(1)
+                }}
+                aria-label="Số dòng mỗi trang"
+                className="h-10 rounded-xl text-xs sm:w-32 sm:text-sm"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size} dòng/trang
+                  </option>
+                ))}
+              </Select>
+
+              {(search || type || statusTab !== 'ALL') && (
+                <AdminButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="h-10 rounded-xl px-3 text-xs text-muted-foreground hover:text-foreground"
+                  title="Đặt lại bộ lọc"
                 >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Đặt lại
+                </AdminButton>
               )}
             </div>
 
-            <Select
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value as VoucherType | '')
-                setPage(1)
-              }}
-              aria-label="Loại mã"
-              className="h-10 flex-1 rounded-xl text-xs sm:w-48 sm:text-sm"
-            >
-              <option value="">Mọi hình thức</option>
-              {TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {STATUS_TABS.map((item) => {
+                const active = statusTab === item.value
+                const count = overview.data
+                  ? {
+                      ALL: overview.data.total,
+                      ACTIVE: overview.data.active,
+                      SCHEDULED: overview.data.scheduled,
+                      PAUSED: overview.data.paused,
+                      EXPIRED: overview.data.expired,
+                      EXHAUSTED: overview.data.exhausted,
+                    }[item.value]
+                  : undefined
 
-            {(search || type || statusTab !== 'ALL') && (
-              <AdminButton
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="h-10 rounded-xl px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                title="Đặt lại bộ lọc"
-              >
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-              </AdminButton>
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setStatusTab(item.value)
+                      setPage(1)
+                    }}
+                    className={cn(
+                      'inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'border-primary bg-primary/10 text-primary font-semibold'
+                        : 'border-border/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {count !== undefined && (
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.2 text-[10px] tabular-nums',
+                          active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {formatNumber(count)}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+
+            {(debouncedSearch.trim() || type || statusTab !== 'ALL') && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">Đang lọc:</span>
+                {debouncedSearch.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('')
+                      setPage(1)
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-0.5 text-foreground hover:bg-muted"
+                  >
+                    Từ khoá: <span className="font-mono font-semibold">{debouncedSearch.trim()}</span>
+                    <X className="h-3 w-3 text-muted-foreground" />
+                  </button>
+                )}
+                {type && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setType('')
+                      setPage(1)
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-0.5 text-foreground hover:bg-muted"
+                  >
+                    Loại: {TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type}
+                    <X className="h-3 w-3 text-muted-foreground" />
+                  </button>
+                )}
+                {statusTab !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusTab('ALL')
+                      setPage(1)
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border bg-muted/50 px-2.5 py-0.5 text-foreground hover:bg-muted"
+                  >
+                    Trạng thái: {STATUS_TABS.find((t) => t.value === statusTab)?.label}
+                    <X className="h-3 w-3 text-muted-foreground" />
+                  </button>
+                )}
+              </div>
             )}
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            {STATUS_TABS.map((item) => {
-              const active = statusTab === item.value
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => {
-                    setStatusTab(item.value)
-                    setPage(1)
-                  }}
-                  className={cn(
-                    'shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                    active
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                  )}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
           </div>
 
           {/* ------------------- Thanh thao tác hàng loạt ------------------- */}
@@ -425,7 +551,7 @@ export function VouchersAdminPage() {
 
           {/* ------------------- Bảng ------------------- */}
           {vouchers.isLoading ? (
-            <TableSkeleton />
+            <VoucherTableSkeleton />
           ) : vouchers.isError ? (
             <ErrorState error={vouchers.error} onRetry={() => vouchers.refetch()} />
           ) : items.length === 0 ? (
@@ -440,11 +566,17 @@ export function VouchersAdminPage() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="hidden overflow-hidden rounded-2xl border bg-card shadow-2xs md:block">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Bảng mã giảm giá"
+                className="hidden overflow-hidden rounded-2xl border bg-card shadow-2xs md:block"
+              >
                 <Table>
+                  <caption className="sr-only">Danh sách mã giảm giá và hiệu suất sử dụng</caption>
                   <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead className="w-10">
+                      <TableHead scope="col" className="w-10">
                         <input
                           type="checkbox"
                           aria-label="Chọn tất cả trang này"
@@ -459,13 +591,13 @@ export function VouchersAdminPage() {
                           className="h-4 w-4 rounded border-input text-primary"
                         />
                       </TableHead>
-                      <TableHead className="font-bold">Mã</TableHead>
-                      <TableHead className="font-bold">Mức chiết khấu</TableHead>
-                      <TableHead className="font-bold">Thời hạn</TableHead>
-                      <TableHead className="font-bold">Đã dùng</TableHead>
-                      <TableHead className="min-w-[150px] font-bold">Ngân sách</TableHead>
-                      <TableHead className="font-bold">Trạng thái</TableHead>
-                      <TableHead className="text-right font-bold">Thao tác</TableHead>
+                      <TableHead scope="col" className="font-semibold">Mã</TableHead>
+                      <TableHead scope="col" className="font-semibold">Mức chiết khấu</TableHead>
+                      <TableHead scope="col" className="font-semibold">Thời hạn</TableHead>
+                      <TableHead scope="col" className="font-semibold">Đã dùng</TableHead>
+                      <TableHead scope="col" className="min-w-[150px] font-semibold">Ngân sách</TableHead>
+                      <TableHead scope="col" className="font-semibold">Trạng thái</TableHead>
+                      <TableHead scope="col" className="text-right font-semibold">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -583,11 +715,26 @@ export function VouchersAdminPage() {
                 {items.map((voucher) => (
                   <div key={voucher.id} className="space-y-2.5 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <CopyCodeButton
-                        code={voucher.code}
-                        copied={copiedCode === voucher.code}
-                        onCopy={handleCopy}
-                      />
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn mã ${voucher.code}`}
+                          checked={selected.includes(voucher.id)}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked
+                                ? [...current, voucher.id]
+                                : current.filter((id) => id !== voucher.id),
+                            )
+                          }
+                          className="h-4 w-4 rounded border-input text-primary"
+                        />
+                        <CopyCodeButton
+                          code={voucher.code}
+                          copied={copiedCode === voucher.code}
+                          onCopy={handleCopy}
+                        />
+                      </div>
                       <VoucherStatusBadge status={voucher.status} />
                     </div>
                     <div className="flex items-center justify-between text-xs">
@@ -595,7 +742,7 @@ export function VouchersAdminPage() {
                         <VoucherTypeBadge type={voucher.type} />
                         <strong>{voucherValueLabel(voucher)}</strong>
                       </span>
-                      <span className="text-muted-foreground">
+                      <span className="tabular-nums text-muted-foreground">
                         {formatNumber(voucher.usedCount)}
                         {voucher.usageLimit ? `/${formatNumber(voucher.usageLimit)}` : ''} lượt
                       </span>
@@ -611,7 +758,7 @@ export function VouchersAdminPage() {
                     <VoucherFlagBadges voucher={voucher} />
                     <div className="flex items-center justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
                       <span>HSD: {formatDate(voucher.expiresAt)}</span>
-                      <div className="flex gap-1">
+                      <div className="flex items-center gap-1">
                         <AdminButton
                           variant="ghost"
                           size="sm"
@@ -631,6 +778,19 @@ export function VouchersAdminPage() {
                         >
                           Sửa
                         </AdminButton>
+                        <RowActions
+                          compact
+                          voucher={voucher}
+                          onToggleActive={() => toggleActive.mutate(voucher)}
+                          onPin={() => pinToggle.mutate(voucher)}
+                          onStats={() => setStatsFor(voucher)}
+                          onEdit={() => {
+                            setEditing(voucher)
+                            setFormOpen(true)
+                          }}
+                          onClone={() => setCloning(voucher)}
+                          onDelete={() => setPendingDelete(voucher)}
+                        />
                       </div>
                     </div>
                   </div>
@@ -647,7 +807,7 @@ export function VouchersAdminPage() {
               )}
             </div>
           )}
-        </>
+        </div>
       )}
 
       <VoucherFormDialog
@@ -707,6 +867,7 @@ function CopyCodeButton({
 
 function RowActions({
   voucher,
+  compact = false,
   onToggleActive,
   onPin,
   onStats,
@@ -715,6 +876,7 @@ function RowActions({
   onDelete,
 }: {
   voucher: VoucherResponse
+  compact?: boolean
   onToggleActive: () => void
   onPin: () => void
   onStats: () => void
@@ -724,12 +886,59 @@ function RowActions({
 }) {
   const pinDisabled = voucher.status !== 'ACTIVE'
 
+  const menuItems: OverflowMenuItem[] = [
+    ...(compact
+      ? [
+          {
+            key: 'toggle',
+            label: voucher.active ? 'Tạm dừng mã' : 'Kích hoạt mã',
+            icon: voucher.active ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5 text-emerald-600" />,
+            onClick: onToggleActive,
+          },
+        ]
+      : [
+          {
+            key: 'stats',
+            label: 'Xem số liệu',
+            icon: <BarChart3 className="h-3.5 w-3.5 text-blue-600" />,
+            onClick: onStats,
+          },
+        ]),
+    {
+      key: 'pin',
+      label: voucher.featured ? 'Bỏ ghim trang chủ' : 'Ghim lên Flash Sale',
+      icon: voucher.featured ? <PinOff className="h-3.5 w-3.5 text-amber-500" /> : <Pin className="h-3.5 w-3.5" />,
+      disabled: pinDisabled,
+      disabledReason: 'Chỉ ghim được mã đang chạy',
+      onClick: onPin,
+    },
+    {
+      key: 'clone',
+      label: 'Nhân bản chiến dịch',
+      icon: <CopyPlus className="h-3.5 w-3.5" />,
+      onClick: onClone,
+    },
+    {
+      key: 'delete',
+      label: 'Xoá mã giảm giá',
+      icon: <Trash2 className="h-3.5 w-3.5" />,
+      disabled: voucher.usedCount > 0,
+      disabledReason: 'Không xoá được mã đã sử dụng',
+      destructive: true,
+      onClick: onDelete,
+    },
+  ]
+
+  if (compact) {
+    return <RowOverflowMenu label={`Thao tác khác cho ${voucher.code}`} items={menuItems} />
+  }
+
   return (
     <div className="flex items-center justify-end gap-1">
       <AdminButton
         variant="ghost"
         size="icon"
-        aria-label={voucher.active ? 'Tạm dừng mã' : 'Kích hoạt mã'}
+        aria-label={voucher.active ? `Tạm dừng mã ${voucher.code}` : `Kích hoạt mã ${voucher.code}`}
         title={voucher.active ? 'Tạm dừng (khoá) mã' : 'Kích hoạt mã'}
         className="h-8 w-8 rounded-lg"
         onClick={onToggleActive}
@@ -743,61 +952,14 @@ function RowActions({
       <AdminButton
         variant="ghost"
         size="icon"
-        aria-label={voucher.featured ? 'Bỏ ghim' : 'Ghim lên trang chủ'}
-        title={
-          pinDisabled
-            ? 'Chỉ ghim được mã đang chạy'
-            : voucher.featured
-              ? 'Bỏ ghim khỏi trang chủ'
-              : 'Ghim lên Flash Sale trang chủ'
-        }
-        disabled={pinDisabled}
-        className="h-8 w-8 rounded-lg"
-        onClick={onPin}
-      >
-        {voucher.featured ? <PinOff className="h-4 w-4 text-amber-500" /> : <Pin className="h-4 w-4 text-muted-foreground" />}
-      </AdminButton>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        aria-label="Xem số liệu"
-        title="Số liệu sử dụng"
-        className="h-8 w-8 rounded-lg"
-        onClick={onStats}
-      >
-        <BarChart3 className="h-4 w-4 text-blue-600" />
-      </AdminButton>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        aria-label="Nhân bản mã"
-        title="Nhân bản thành chiến dịch mới"
-        className="h-8 w-8 rounded-lg"
-        onClick={onClone}
-      >
-        <CopyPlus className="h-4 w-4" />
-      </AdminButton>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        aria-label="Sửa mã"
+        aria-label={`Chỉnh sửa mã ${voucher.code}`}
         title="Chỉnh sửa mã"
         className="h-8 w-8 rounded-lg"
         onClick={onEdit}
       >
         <Pencil className="h-4 w-4" />
       </AdminButton>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        aria-label="Xoá mã"
-        title={voucher.usedCount > 0 ? 'Không xoá được mã đã sử dụng' : 'Xoá mã'}
-        disabled={voucher.usedCount > 0}
-        className="h-8 w-8 rounded-lg text-destructive hover:bg-destructive/10"
-        onClick={onDelete}
-      >
-        <Trash2 className="h-4 w-4" />
-      </AdminButton>
+      <RowOverflowMenu label={`Thao tác khác cho ${voucher.code}`} items={menuItems} />
     </div>
   )
 }
@@ -841,7 +1003,7 @@ function CloneDialog({ voucher, onClose }: { voucher: VoucherResponse | null; on
       open={Boolean(voucher)}
       onClose={onClose}
       title={`Nhân bản mã ${voucher?.code ?? ''}`}
-      description="Tạo bản sao của toàn bộ cấu hình (giảm, phạm vi, phân khúc) để chỉnh sửa cho chiến dịch mới."
+      description="Tạo bản sao của toàn bộ cấu hình (mức giảm, phạm vi áp dụng, giới hạn) để chỉnh sửa cho chiến dịch mới."
     >
       <form onSubmit={onSubmit} className="space-y-3.5">
         <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

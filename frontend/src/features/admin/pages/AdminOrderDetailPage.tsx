@@ -234,34 +234,13 @@ export function AdminOrderDetailPage() {
               </>
             )}
 
-            {data.status === 'CONFIRMED' && (
-              <>
-                <AdminButton
-                  variant="default"
-                  loading={updateStatus.isPending}
-                  onClick={() => updateStatus.mutate('SHIPPING')}
-                  className="gap-1.5 font-semibold bg-purple-600 hover:bg-purple-700 rounded-xl px-4"
-                >
-                  <Truck className="h-4 w-4" /> Bắt đầu giao hàng
-                </AdminButton>
-                <AdminButton
-                  variant="outline"
-                  onClick={() => setCancelOpen(true)}
-                  className="text-destructive border-destructive/30 hover:bg-destructive/10 rounded-xl"
-                >
-                  <XCircle className="h-4 w-4 mr-1" /> Huỷ đơn
-                </AdminButton>
-              </>
-            )}
-
-            {data.status === 'SHIPPING' && (
+            {(data.status === 'CONFIRMED' || data.status === 'SHIPPING') && (
               <AdminButton
-                variant="default"
-                loading={updateStatus.isPending}
-                onClick={() => updateStatus.mutate('DELIVERED')}
-                className="gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 rounded-xl px-4"
+                variant="outline"
+                onClick={() => setCancelOpen(true)}
+                className="text-destructive border-destructive/30 hover:bg-destructive/10 rounded-xl"
               >
-                <PackageCheck className="h-4 w-4" /> Xác nhận đã giao thành công
+                <XCircle className="h-4 w-4 mr-1" /> Huỷ đơn
               </AdminButton>
             )}
           </div>

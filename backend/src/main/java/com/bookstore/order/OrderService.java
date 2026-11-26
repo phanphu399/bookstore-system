@@ -10,26 +10,19 @@ import com.bookstore.cart.CartItemRepository;
 import com.bookstore.cart.CartRepository;
 import com.bookstore.common.dto.PageResponse;
 import com.bookstore.common.exception.BadRequestException;
-import com.bookstore.common.exception.ConflictException;
 import com.bookstore.common.exception.InsufficientInventoryException;
-import com.bookstore.common.exception.InvalidOrderStateException;
 import com.bookstore.common.exception.NotFoundException;
 import com.bookstore.common.util.AfterCommit;
 import com.bookstore.common.util.PhoneNormalizer;
-import com.bookstore.config.GuestCheckoutProperties;
 import com.bookstore.notification.EmailService;
 import com.bookstore.notification.MailDispatcher;
 import com.bookstore.notification.user.UserNotificationService;
 import com.bookstore.order.dto.BuyNowRequest;
 import com.bookstore.order.dto.CheckoutRequest;
 import com.bookstore.order.dto.GuestCheckoutRequest;
-import com.bookstore.order.dto.OrderBatchStatusResponse;
-import com.bookstore.order.dto.OrderBatchStatusResponse.OrderBatchItem;
 import com.bookstore.order.dto.OrderInternalNoteResponse;
 import com.bookstore.order.dto.OrderResponse;
-import com.bookstore.order.dto.OrderStatusUpdateRequest;
 import com.bookstore.order.dto.OrderSummaryResponse;
-import com.bookstore.user.MemberLevelService;
 import com.bookstore.user.User;
 import com.bookstore.user.UserRepository;
 import com.bookstore.voucher.CustomerSegmentSyncService;
@@ -44,16 +37,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,7 +50,8 @@ import java.util.stream.Collectors;
 /**
  * Đơn hàng (docs/03 UC-ORD-01..05, UC-ADM-03).
  * Checkout: khoá sách bằng {@code SELECT ... FOR UPDATE} theo thứ tự book_id,
- * trừ tồn kho + snapshot giá/tên trong 1 TX; huỷ đơn (PENDING/CONFIRMED) hoàn kho.
+ * trừ tồn kho + snapshot giá/tên trong 1 TX. Các bước sau đặt hàng (xác nhận, giao
+ * hàng, huỷ) nằm ở {@link OrderFulfillmentService}.
  */
 @Service
 public class OrderService {
@@ -81,16 +68,10 @@ public class OrderService {
     private final VoucherService voucherService;
     private final ShippingSettingsRepository shippingSettingsRepository;
     private final OrderInternalNoteRepository internalNoteRepository;
-    /** Tính lại hạng thành viên khi đơn DELIVERED (V59). */
-    private final MemberLevelService memberLevelService;
     /** Đồng bộ phân khúc auto (Khách mới/Khách mua lại/Hạng ...) sau mỗi đơn (V46/V59). */
     private final CustomerSegmentSyncService segmentSyncService;
-    /** Mỗi đơn trong lô đổi trạng thái chạy trong transaction riêng — xem {@link #batchUpdateStatus}. */
-    private final TransactionTemplate statusTransaction;
     /** Nhật ký thao tác trên đơn (V54) — chỉ ghi sau khi thao tác đã thành công. */
     private final AuditService auditService;
-    /** Chống spam đặt hàng khách vãng lai: ngưỡng/ thời hạn tự huỷ đơn CK. */
-    private final GuestCheckoutProperties guestCheckoutProperties;
     /** Gửi email thông báo bất đồng bộ — xem {@link MailDispatcher}. */
     private final MailDispatcher mailDispatcher;
 
@@ -104,11 +85,8 @@ public class OrderService {
                         VoucherService voucherService,
                         ShippingSettingsRepository shippingSettingsRepository,
                         OrderInternalNoteRepository internalNoteRepository,
-                        MemberLevelService memberLevelService,
                         CustomerSegmentSyncService segmentSyncService,
-                        PlatformTransactionManager transactionManager,
                         AuditService auditService,
-                        GuestCheckoutProperties guestCheckoutProperties,
                         MailDispatcher mailDispatcher) {
         this.orderRepository = orderRepository;
         this.bookRepository = bookRepository;
@@ -120,16 +98,9 @@ public class OrderService {
         this.voucherService = voucherService;
         this.shippingSettingsRepository = shippingSettingsRepository;
         this.internalNoteRepository = internalNoteRepository;
-        this.memberLevelService = memberLevelService;
         this.segmentSyncService = segmentSyncService;
-        this.statusTransaction = new TransactionTemplate(transactionManager);
         this.auditService = auditService;
-        this.guestCheckoutProperties = guestCheckoutProperties;
         this.mailDispatcher = mailDispatcher;
-        // REQUIRES_NEW: mỗi đơn phải là một transaction riêng, kể cả khi có caller
-        // bao ngoài đang giữ transaction (nếu dùng REQUIRED, thất bại của một đơn sẽ
-        // kéo transaction ngoài vào rollback-only và làm mất kết quả các đơn đã xử lý).
-        this.statusTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     // ------------------------------------------------------ Customer
@@ -272,15 +243,6 @@ public class OrderService {
                         "Không tìm thấy đơn hàng với mã đơn này."));
     }
 
-    @Transactional
-    public void cancelByUser(UUID userId, UUID orderId) {
-        // Khoá ghi: hai request huỷ cùng lúc không thể cùng thấy "chưa huỷ" và hoàn
-        // kho hai lần (restock không nguyên tử — xem cancelOrder).
-        Order order = orderRepository.findWithItemsByIdAndUserIdForUpdate(orderId, userId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng."));
-        cancelOrder(order);
-    }
-
     @Transactional(readOnly = true)
     public PageResponse<OrderSummaryResponse> myOrders(UUID userId, int page, int size) {
         Page<Order> result = orderRepository.findByUserIdOrderByCreatedAtDesc(
@@ -355,102 +317,6 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
-    @Transactional
-    public OrderResponse updateStatus(UUID orderId, OrderStatusUpdateRequest request) {
-        return OrderResponse.from(applyStatusChange(orderId, request.status()).order());
-    }
-
-    /** Kết quả đổi trạng thái: đơn sau khi lưu + trạng thái trước đó (để gửi thông báo). */
-    private record StatusChange(Order order, OrderStatus previous) {
-    }
-
-    /**
-     * Toàn bộ luật chuyển trạng thái nằm ở đây để đơn lẻ và đổi hàng loạt dùng
-     * chung một đường đi — tránh tình huống bản batch mềm hơn bản lẻ.
-     */
-    private StatusChange applyStatusChange(UUID orderId, OrderStatus target) {
-        // Khoá ghi để hai luồng đổi trạng thái/triệu hồi không chạy song song trên cùng
-        // đơn (tiếp quản từ cancelOrder — nếu không, 2 lần huỷ sẽ hoàn kho 2 lần).
-        Order order = orderRepository.findWithItemsByIdForUpdate(orderId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng."));
-        OrderStatus previous = order.getStatus();
-        if (target == previous) {
-            throw new InvalidOrderStateException("Đơn hàng đang ở trạng thái " + target + ".");
-        }
-        if (target == OrderStatus.CANCELLED) {
-            cancelOrder(order);
-            return new StatusChange(order, previous);
-        }
-        OrderStatus nextAllowed = allowedTransition(previous);
-        if (target != nextAllowed) {
-            throw new InvalidOrderStateException(
-                    "Không cho phép chuyển trạng thái từ " + previous + " sang " + target + ".");
-        }
-        order.setStatus(target);
-        Order saved = orderRepository.save(order);
-        // Đơn giao thành công là mốc tính tổng chi tiêu → tính lại hạng thành viên và
-        // đồng bộ phân khúc "Hạng ..." tương ứng (V59). Đơn DELIVERED không huỷ được
-        // nên không cần logic trừ ngược tổng chi tiêu.
-        if (target == OrderStatus.DELIVERED && saved.getUserId() != null) {
-            memberLevelService.recalculate(saved.getUserId());
-            segmentSyncService.syncUser(saved.getUserId());
-        }
-        // Ghi sau khi đơn đã lưu. Nhánh CANCELLED đã ghi riêng bên cancelOrder nên không ghi ở đây.
-        auditService.record(AuditActions.ORDER_STATUS_UPDATED, AuditActions.RESOURCE_ORDER,
-                "Cập nhật trạng thái đơn " + saved.getOrderNumber() + ": " + previous + " → " + target);
-        notifyOrderStatusChanged(saved, previous);
-        return new StatusChange(saved, previous);
-    }
-
-    /**
-     * Đổi trạng thái nhiều đơn trong một lần gọi (admin).
-     *
-     * <p>Mỗi đơn chạy trong transaction riêng: một đơn sai trạng thái không được
-     * làm mất kết quả của các đơn còn lại — nếu gộp chung một transaction thì
-     * exception đầu tiên sẽ rollback toàn bộ lô, tức admin phải duyệt lại từ đầu.
-     * Kết quả từng đơn được trả về kèm lý do bị bỏ qua.
-     */
-    public OrderBatchStatusResponse batchUpdateStatus(List<UUID> ids, OrderStatus target) {
-        // Trùng id do checkbox bị lặp/script gọi nhiều lần: chỉ xử lý một lần.
-        List<UUID> targets = new ArrayList<>(new LinkedHashSet<>(ids));
-        List<OrderBatchItem> results = new ArrayList<>(targets.size());
-        for (UUID orderId : targets) {
-            // Bọc cả ngoài execute() vì lỗi có thể đến lúc commit (vd: transaction bị
-            // đánh dấu rollback-only) — lúc đó exception nằm ngoài lambda nên nếu chỉ
-            // catch bên trong, cả lô sẽ hỏng thay vì chỉ bỏ qua đơn này.
-            OrderBatchItem result;
-            try {
-                result = statusTransaction.execute(status -> {
-                    try {
-                        return updateOneStatus(orderId, target);
-                    } catch (RuntimeException ex) {
-                        return OrderBatchItem.skipped(orderId, null, null, target.name(),
-                                reasonOf(ex));
-                    }
-                });
-            } catch (RuntimeException ex) {
-                result = OrderBatchItem.skipped(orderId, null, null, target.name(), reasonOf(ex));
-            }
-            results.add(result);
-        }
-        return OrderBatchStatusResponse.of(targets.size(), results, target);
-    }
-
-    /** Đổi trạng thái một đơn trong transaction gọi bên ngoài, trả về kết quả để gom lô. */
-    private OrderBatchItem updateOneStatus(UUID orderId, OrderStatus target) {
-        StatusChange change = applyStatusChange(orderId, target);
-        return OrderBatchItem.updated(orderId, change.order().getOrderNumber(),
-                change.previous().name(), target.name());
-    }
-
-    private String reasonOf(RuntimeException ex) {
-        String message = ex.getMessage();
-        if (message == null || message.isBlank()) {
-            return "Không thể cập nhật đơn hàng này.";
-        }
-        return message;
-    }
-
     // ------------------------------------------------------ Ghi chú nội bộ (admin)
 
     /** Ghi chú nội bộ, mới nhất trước. Chỉ admin gọi được (SecurityConfig chặn theo path). */
@@ -493,47 +359,6 @@ public class OrderService {
             throw new NotFoundException("Ghi chú không thuộc đơn hàng này.");
         }
         internalNoteRepository.delete(note);
-    }
-
-    // ------------------------------------------------------ Chống spam đặt hàng
-
-    /**
-     * Tự huỷ các đơn chuyển khoản còn PENDING quá hạn (khách chưa thanh toán) + hoàn kho.
-     * Mỗi đơn chạy trong transaction riêng để một đơn lỗi không kéo cả lô; đơn đã CONFIRMED
-     * (shop xác nhận thanh toán) không bị đụng tới. Trả về số đơn đã huỷ.
-     */
-    public int expireStaleBankTransferOrders() {
-        GuestCheckoutProperties.Expire expire = guestCheckoutProperties.expire();
-        if (expire == null || !Boolean.TRUE.equals(expire.enabled())) {
-            return 0;
-        }
-        Instant before = Instant.now().minus(Duration.ofHours(expire.bankTransferHours()));
-        List<UUID> ids = orderRepository.findExpirableOrderIds(
-                OrderStatus.PENDING, PaymentMethod.BANK_TRANSFER, before, PageRequest.of(0, 200));
-        int cancelled = 0;
-        for (UUID orderId : ids) {
-            try {
-                Integer result = statusTransaction.execute(status -> expireOne(orderId));
-                if (result != null) {
-                    cancelled += result;
-                }
-            } catch (RuntimeException ex) {
-                log.warn("Không thể tự huỷ đơn quá hạn {}: {}", orderId, ex.getMessage());
-            }
-        }
-        return cancelled;
-    }
-
-    /** Huỷ một đơn quá hạn trong transaction gọi bên ngoài; trả 1 nếu thực sự huỷ, 0 nếu bỏ qua. */
-    private int expireOne(UUID orderId) {
-        Order order = orderRepository.findWithItemsByIdForUpdate(orderId).orElse(null);
-        if (order == null
-                || order.getStatus() != OrderStatus.PENDING
-                || order.getPaymentMethod() != PaymentMethod.BANK_TRANSFER) {
-            return 0;
-        }
-        cancelOrder(order);
-        return 1;
     }
 
     // ------------------------------------------------------ internal
@@ -605,28 +430,6 @@ public class OrderService {
         return order;
     }
 
-    private void cancelOrder(Order order) {
-        OrderStatus status = order.getStatus();
-        if (status == OrderStatus.CANCELLED) {
-            throw new ConflictException("Đơn hàng đã bị huỷ trước đó.");
-        }
-        if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED) {
-            throw new InvalidOrderStateException(
-                    "Chỉ có thể huỷ đơn ở trạng thái PENDING/CONFIRMED (hiện tại: " + status + ").");
-        }
-        restock(order.getItems());
-        order.setStatus(OrderStatus.CANCELLED);
-        Order saved = orderRepository.save(order);
-        // Hoàn mã đã dùng: lượt ví, lượt dùng và phần ngân sách bị trừ lúc đặt hàng.
-        voucherService.releaseForCancelledOrder(saved.getId(), saved.getUserId());
-        // Ghi sau khi đơn đã lưu + kho đã hoàn; dùng chung cho cả khách huỷ và admin huỷ.
-        // OrderStatus không có nhãn tiếng Việt nên in thẳng tên enum.
-        auditService.record(AuditActions.ORDER_CANCELLED, AuditActions.RESOURCE_ORDER,
-                "Huỷ đơn " + saved.getOrderNumber(),
-                "trạng thái trước khi huỷ: " + status);
-        notifyOrderCancelled(saved);
-    }
-
     /**
      * Email đơn hàng dựng sẵn trong transaction (đọc danh sách sách, tra người nhận)
      * rồi gửi sau khi commit qua {@link AfterCommit} — SMTP chậm (tối đa ~10s/email),
@@ -647,36 +450,6 @@ public class OrderService {
                 "Đơn hàng " + order.getOrderNumber() + " đã được đặt",
                 "Chúng tôi đã nhận được đơn hàng của bạn. Tổng giá trị: "
                         + order.getTotalAmount().stripTrailingZeros().toPlainString() + " VNĐ.",
-                "/orders/" + order.getId());
-    }
-
-    /** Email đổi trạng thái gửi sau commit — xem {@link #notifyOrderCreated}. */
-    private void notifyOrderStatusChanged(Order order, OrderStatus previous) {
-        String email = recipientEmail(order);
-        if (email != null) {
-            scheduleEmail(emailService.prepareOrderStatusChanged(order, previous, email));
-        }
-        if (order.getUserId() == null) {
-            return;
-        }
-        userNotificationService.notify(order.getUserId(), "ORDER_STATUS",
-                "Đơn hàng " + order.getOrderNumber() + " chuyển sang " + order.getStatus(),
-                "Trạng thái đơn hàng của bạn đã được cập nhật: " + previous + " → " + order.getStatus() + ".",
-                "/orders/" + order.getId());
-    }
-
-    /** Email huỷ đơn gửi sau commit — xem {@link #notifyOrderCreated}. */
-    private void notifyOrderCancelled(Order order) {
-        String email = recipientEmail(order);
-        if (email != null) {
-            scheduleEmail(emailService.prepareOrderCancelled(order, email));
-        }
-        if (order.getUserId() == null) {
-            return;
-        }
-        userNotificationService.notify(order.getUserId(), "ORDER_CANCELLED",
-                "Đơn hàng " + order.getOrderNumber() + " đã bị huỷ",
-                "Đơn hàng của bạn đã bị huỷ. Nếu bạn đã thanh toán, số tiền sẽ được hoàn lại.",
                 "/orders/" + order.getId());
     }
 
@@ -726,30 +499,6 @@ public class OrderService {
             return guest == null || guest.isBlank() ? null : guest;
         }
         return userRepository.findById(order.getUserId()).map(User::getEmail).orElse(null);
-    }
-
-    private void restock(List<OrderItem> items) {
-        if (items.isEmpty()) {
-            return;
-        }
-        Map<UUID, Book> locked = bookRepository
-                .findAllForUpdate(items.stream().map(item -> item.getBook().getId()).toList())
-                .stream().collect(Collectors.toMap(Book::getId, Function.identity()));
-        for (OrderItem item : items) {
-            Book book = locked.get(item.getBook().getId());
-            if (book != null && !book.isDeleted()) {
-                book.setQuantity(book.getQuantity() + item.getQuantity());
-            }
-        }
-    }
-
-    private OrderStatus allowedTransition(OrderStatus current) {
-        return switch (current) {
-            case PENDING -> OrderStatus.CONFIRMED;
-            case CONFIRMED -> OrderStatus.SHIPPING;
-            case SHIPPING -> OrderStatus.DELIVERED;
-            case DELIVERED, CANCELLED -> null;
-        };
     }
 
     /**

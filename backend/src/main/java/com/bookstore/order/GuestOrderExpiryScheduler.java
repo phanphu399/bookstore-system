@@ -21,16 +21,16 @@ public class GuestOrderExpiryScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(GuestOrderExpiryScheduler.class);
 
-    private final OrderService orderService;
+    private final OrderFulfillmentService fulfillmentService;
 
-    public GuestOrderExpiryScheduler(OrderService orderService) {
-        this.orderService = orderService;
+    public GuestOrderExpiryScheduler(OrderFulfillmentService fulfillmentService) {
+        this.fulfillmentService = fulfillmentService;
     }
 
     @Scheduled(cron = "${app.guest-checkout.expire.cron:0 */15 * * * *}")
     public void expireStaleOrders() {
         try {
-            int cancelled = orderService.expireStaleBankTransferOrders();
+            int cancelled = fulfillmentService.expireStaleBankTransferOrders();
             if (cancelled > 0) {
                 log.info("Tự huỷ {} đơn chuyển khoản quá hạn chưa thanh toán.", cancelled);
             }

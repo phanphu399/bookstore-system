@@ -235,6 +235,14 @@ app:
       enabled: ${GUEST_ORDER_EXPIRE_ENABLED:true}
       bank-transfer-hours: ${GUEST_ORDER_EXPIRE_BANK_TRANSFER_HOURS:24}
       cron: ${GUEST_ORDER_EXPIRE_CRON:0 */15 * * * *}
+  # Dịch vụ giao hàng tự động: đơn CONFIRMED → SHIPPING → DELIVERED theo delay bên dưới.
+  # Mặc định 1 phút + 3 phút; đổi giá trị để tăng/giảm thời gian xử lý.
+  shipping-simulation:
+    enabled: ${SHIPPING_SIMULATION_ENABLED:true}
+    confirmed-to-shipping-seconds: ${SHIPPING_CONFIRMED_TO_SHIPPING_SECONDS:60}
+    shipping-to-delivered-seconds: ${SHIPPING_SHIPPING_TO_DELIVERED_SECONDS:180}
+    poll-millis: ${SHIPPING_SIMULATION_POLL_MILLIS:15000}
+    batch-size: ${SHIPPING_SIMULATION_BATCH_SIZE:100}
   # Ghi nhật ký tìm kiếm nền (SearchLogService): true để browse không cần kết nối
   # PostgreSQL thứ hai song song; profile test đặt false để test đọc được bản ghi ngay.
   search-log:

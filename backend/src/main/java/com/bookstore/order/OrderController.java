@@ -41,10 +41,14 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderFulfillmentService fulfillmentService;
     private final GuestCheckoutGuard guestCheckoutGuard;
 
-    public OrderController(OrderService orderService, GuestCheckoutGuard guestCheckoutGuard) {
+    public OrderController(OrderService orderService,
+                           OrderFulfillmentService fulfillmentService,
+                           GuestCheckoutGuard guestCheckoutGuard) {
         this.orderService = orderService;
+        this.fulfillmentService = fulfillmentService;
         this.guestCheckoutGuard = guestCheckoutGuard;
     }
 
@@ -82,7 +86,7 @@ public class OrderController {
     @Operation(summary = "Huỷ đơn hàng của tôi (PENDING/CONFIRMED)")
     @PostMapping("/{orderId}/cancel")
     public ResponseEntity<Void> cancel(@PathVariable UUID orderId) {
-        orderService.cancelByUser(CurrentUser.id(), orderId);
+        fulfillmentService.cancelByUser(CurrentUser.id(), orderId);
         return ResponseEntity.noContent().build();
     }
 
@@ -117,18 +121,18 @@ public class OrderController {
         return orderService.adminDetail(orderId);
     }
 
-    @Operation(summary = "Cập nhật trạng thái đơn hàng (admin)")
+    @Operation(summary = "Xác nhận hoặc huỷ đơn hàng (admin)")
     @PatchMapping("/{orderId}/status")
     public OrderResponse updateStatus(@PathVariable UUID orderId,
                                       @Valid @RequestBody OrderStatusUpdateRequest request) {
-        return orderService.updateStatus(orderId, request);
+        return fulfillmentService.updateStatus(orderId, request.status());
     }
 
-    @Operation(summary = "Đổi trạng thái nhiều đơn cùng lúc (admin)")
+    @Operation(summary = "Xác nhận/huỷ nhiều đơn cùng lúc (admin)")
     @PostMapping("/batch/status")
     public OrderBatchStatusResponse batchUpdateStatus(
             @Valid @RequestBody OrderBatchStatusRequest request) {
-        return orderService.batchUpdateStatus(request.ids(), request.status());
+        return fulfillmentService.batchUpdateStatus(request.ids(), request.status());
     }
 
     // ------------------------------------------------------ Ghi chú nội bộ (admin)

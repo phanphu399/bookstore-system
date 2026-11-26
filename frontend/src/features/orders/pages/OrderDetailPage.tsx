@@ -16,7 +16,6 @@ import {
   PackageCheck,
   Phone,
   Printer,
-  QrCode,
   ShieldCheck,
   ShoppingCart,
   Star,
@@ -33,12 +32,10 @@ import { useToast } from '@/app/hooks/useToast.ts'
 import { Button } from '@/features/shared/ui/Button.tsx'
 import { ConfirmDialog } from '@/features/shared/ui/ConfirmDialog.tsx'
 import { CopyButton } from '@/features/shared/ui/CopyButton.tsx'
-import { Dialog } from '@/features/shared/ui/Dialog.tsx'
 import { ErrorState } from '@/features/shared/ui/ErrorState.tsx'
 import { PageSpinner } from '@/features/shared/ui/Spinner.tsx'
 import { StatusBadge } from '@/features/shared/ui/StatusBadge.tsx'
 import { ImageWithFallback } from '@/features/shared/ui/ImageWithFallback.tsx'
-import { SacombankPaymentCard } from '@/features/orders/components/SacombankPaymentCard.tsx'
 import { cn } from '@/lib/utils.ts'
 
 const ORDER_STEPS = [
@@ -65,8 +62,8 @@ function getStepIndex(status: string): number {
 
 /**
  * Trang Chi Tiết Đơn Hàng Chuẩn E-Commerce Cao Cấp (Redesign 2026):
- * - Tối ưu hoá không gian: Gộp Tóm tắt thanh toán và QR vào 1 card tinh gọn
- * - Mã VietQR Sacombank mở bằng Popup Dialog thông minh, không tràn layout hay gây nhiễu
+ * - Tối ưu hoá không gian: Gộp Tóm tắt thanh toán và phương thức thanh toán vào 1 card tinh gọn
+ * - Đơn chuyển khoản đã xác nhận chỉ hiển thị trạng thái "Đã thanh toán"
  * - Nổi bật hàng đầu: Thẻ Thông tin & Địa chỉ giao hàng đầy đủ, to rõ, có nút sao chép và gọi điện
  * - Danh sách sách có ảnh bìa thật 3:4, liên kết xem chi tiết và nút đánh giá
  * - Dynamic Progress Stepper trực quan và các lối tắt: In hoá đơn, Mua lại đơn (Reorder), Huỷ đơn
@@ -77,7 +74,6 @@ export function OrderDetailPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [qrModalOpen, setQrModalOpen] = useState(false)
   const [reordering, setReordering] = useState(false)
 
   const order = useQuery({
@@ -474,7 +470,7 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        {/* CỘT PHẢI (5 cols - Sticky): Tóm tắt thanh toán gộp chung QR & Hỗ trợ */}
+        {/* CỘT PHẢI (5 cols - Sticky): Tóm tắt thanh toán & Hỗ trợ */}
         <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-20">
           {/* Card: Tóm tắt thanh toán & Phương thức Gộp Chung */}
           <div className="rounded-2xl border border-border/80 bg-card p-5 space-y-4 shadow-xs">
@@ -538,7 +534,7 @@ export function OrderDetailPage() {
               </div>
             </div>
 
-            {/* Gộp Phương thức thanh toán & Nút mở Popup QR */}
+            {/* Phương thức thanh toán */}
             <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <span className="shrink-0 text-[11px] text-muted-foreground font-medium">Hình thức:</span>
@@ -547,21 +543,12 @@ export function OrderDetailPage() {
                 </span>
               </div>
 
-              {/* Nếu là Chuyển khoản ngân hàng Sacombank */}
-              {data.paymentMethod === 'BANK_TRANSFER' && !isCancelled && (
-                <div className="space-y-2 pt-1 border-t border-border/50">
-                  <Button
-                    type="button"
-                    onClick={() => setQrModalOpen(true)}
-                    className="w-full gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-primary text-white font-bold text-xs h-10 shadow-md hover:opacity-95 cursor-pointer"
-                  >
-                    <QrCode className="h-4 w-4" />
-                    <span>Mở mã VietQR thanh toán</span>
-                  </Button>
-                  <p className="text-[10px] text-muted-foreground text-center">
-                    Quét mã QR từ bất kỳ app ngân hàng nào (Sacombank, Vietcombank, MB,...)
-                  </p>
-                </div>
+              {/* Đơn chuyển khoản đã xác nhận: chỉ hiển thị trạng thái thanh toán */}
+              {data.paymentMethod === 'BANK_TRANSFER' && !isCancelled && data.status !== 'PENDING' && (
+                <p className="flex items-center gap-1.5 border-t border-border/50 pt-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Đã thanh toán
+                </p>
               )}
 
               {/* Nếu là COD */}
@@ -598,36 +585,7 @@ export function OrderDetailPage() {
         </div>
       </div>
 
-      {/* 5. Modal Popup VietQR Sacombank (Không tràn layout, gọn gàng sang trọng) */}
-      <Dialog
-        open={qrModalOpen}
-        onClose={() => setQrModalOpen(false)}
-        title="Mã VietQR Thanh Toán Sacombank"
-        description={`Quét mã QR từ ứng dụng ngân hàng của bạn để hoàn tất thanh toán đơn hàng #${data.orderNumber}`}
-        className="max-w-xl rounded-3xl p-5 sm:p-6"
-      >
-        <div className="space-y-4 pt-1">
-          <SacombankPaymentCard
-            amount={data.totalAmount}
-            orderNumber={data.orderNumber}
-            layout="vertical"
-            hideHeader={true}
-            className="shadow-none border-0 p-0 bg-transparent"
-          />
-          <div className="border-t border-border/60 pt-3 flex justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setQrModalOpen(false)}
-              className="rounded-xl px-4 text-xs font-semibold cursor-pointer"
-            >
-              Đã hiểu & Đóng
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* 6. Dialog xác nhận huỷ đơn */}
+      {/* 5. Dialog xác nhận huỷ đơn */}
       <ConfirmDialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}

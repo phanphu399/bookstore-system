@@ -226,7 +226,9 @@ export function AdminOrdersPage() {
   // Xác định số lượng đơn được chọn theo từng trạng thái để hiển thị action phù hợp
   const selectedOrders = rawItems.filter((o) => selectedIds.includes(o.id))
   const selectedPendingCount = selectedOrders.filter((o) => o.status === 'PENDING').length
-  const selectedConfirmedCount = selectedOrders.filter((o) => o.status === 'CONFIRMED').length
+  const selectedCancellableCount = selectedOrders.filter(
+    (o) => o.status === 'PENDING' || o.status === 'CONFIRMED' || o.status === 'SHIPPING',
+  ).length
 
   return (
     <div className="space-y-6">
@@ -385,20 +387,7 @@ export function AdminOrdersPage() {
               </AdminButton>
             )}
 
-            {selectedConfirmedCount > 0 && (
-              <AdminButton
-                size="sm"
-                variant="secondary"
-                loading={bulkPending}
-                onClick={() => handleBulkAdvance('SHIPPING')}
-                className="gap-1.5 border border-border text-xs font-medium rounded-lg"
-              >
-                <Truck className="h-3.5 w-3.5" />
-                Giao {selectedConfirmedCount} đơn đã xác nhận
-              </AdminButton>
-            )}
-
-            {(selectedPendingCount > 0 || selectedConfirmedCount > 0) && (
+            {selectedCancellableCount > 0 && (
               <AdminButton
                 size="sm"
                 variant="outline"
@@ -583,40 +572,16 @@ export function AdminOrdersPage() {
                                 <span>Xác nhận</span>
                               </AdminButton>
                             )}
-                            {order.status === 'CONFIRMED' && (
-                              <AdminButton
-                                size="sm"
-                                variant="secondary"
-                                disabled={isUpdating}
-                                onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'SHIPPING' })}
-                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium"
-                                title="Bắt đầu giao hàng cho shipper"
-                              >
-                                <Truck className="h-3.5 w-3.5 shrink-0" />
-                                <span>Giao hàng</span>
-                              </AdminButton>
-                            )}
-                            {order.status === 'SHIPPING' && (
-                              <AdminButton
-                                size="sm"
-                                variant="outline"
-                                disabled={isUpdating}
-                                onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'DELIVERED' })}
-                                className="h-8 w-full justify-center gap-1.5 rounded-lg border-emerald-600/30 bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
-                                title="Xác nhận shipper đã giao hàng thành công"
-                              >
-                                <PackageCheck className="h-3.5 w-3.5 shrink-0" />
-                                <span>Đã giao</span>
-                              </AdminButton>
-                            )}
-                            {(order.status === 'DELIVERED' || order.status === 'CANCELLED') && (
+                            {order.status !== 'PENDING' && (
                               <span className="pl-2 text-xs text-muted-foreground/50">—</span>
                             )}
                           </div>
 
                           {/* Slot 2: Huỷ đơn */}
                           <div className="flex w-8 shrink-0 justify-center">
-                            {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
+                            {(order.status === 'PENDING'
+                              || order.status === 'CONFIRMED'
+                              || order.status === 'SHIPPING') && (
                               <AdminButton
                                 size="sm"
                                 variant="ghost"
@@ -761,36 +726,15 @@ export function AdminOrdersPage() {
                         </>
                       )}
 
-                      {order.status === 'CONFIRMED' && (
-                        <>
-                          <AdminButton
-                            size="sm"
-                            disabled={isUpdating}
-                            onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'SHIPPING' })}
-                            className="h-7 px-2.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700"
-                          >
-                            Giao hàng
-                          </AdminButton>
-                          <AdminButton
-                            size="sm"
-                            variant="outline"
-                            disabled={isUpdating}
-                            onClick={() => setCancelTargetId(order.id)}
-                            className="h-7 px-2 text-xs text-destructive border-destructive/30"
-                          >
-                            <XCircle className="h-3.5 w-3.5" />
-                          </AdminButton>
-                        </>
-                      )}
-
-                      {order.status === 'SHIPPING' && (
+                      {(order.status === 'CONFIRMED' || order.status === 'SHIPPING') && (
                         <AdminButton
                           size="sm"
+                          variant="outline"
                           disabled={isUpdating}
-                          onClick={() => updateStatus.mutate({ id: order.id, nextStatus: 'DELIVERED' })}
-                          className="h-7 px-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => setCancelTargetId(order.id)}
+                          className="h-7 px-2 text-xs text-destructive border-destructive/30"
                         >
-                          Đã giao
+                          <XCircle className="h-3.5 w-3.5" />
                         </AdminButton>
                       )}
 

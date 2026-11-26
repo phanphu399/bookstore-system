@@ -49,7 +49,7 @@ import type { PaymentMethod, OrderResponse } from '@/types/commerce.ts'
 import type { VoucherValidationResponse } from '@/types/voucher.ts'
 import { SacombankPaymentCard } from '@/features/orders/components/SacombankPaymentCard.tsx'
 
-/** Modal giả lập thanh toán QR — đếm ngược 15s rồi chuyển trang thành công */
+/** Modal giả lập thanh toán QR — đếm ngược 15s, hiện tick xanh rồi chuyển trang thành công */
 function QrPaymentModal({
   order,
   finalAmount,
@@ -60,16 +60,23 @@ function QrPaymentModal({
   onDone: () => void
 }) {
   const COUNTDOWN = 15
+  const SUCCESS_DELAY_MS = 900
   const [seconds, setSeconds] = useState(COUNTDOWN)
+  const [isSuccess, setIsSuccess] = useState(false)
+  // Giữ callback mới nhất mà không đưa onDone vào dependency: component cha tạo
+  // arrow function mới mỗi lần render, làm timer bị reset liên tục.
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
 
   useEffect(() => {
     if (seconds <= 0) {
-      onDone()
-      return
+      setIsSuccess(true)
+      const t = setTimeout(() => onDoneRef.current(), SUCCESS_DELAY_MS)
+      return () => clearTimeout(t)
     }
     const t = setTimeout(() => setSeconds((s) => s - 1), 1000)
     return () => clearTimeout(t)
-  }, [seconds, onDone])
+  }, [seconds])
 
   const pct = ((COUNTDOWN - seconds) / COUNTDOWN) * 100
 
@@ -84,56 +91,92 @@ function QrPaymentModal({
         <div className="p-5 sm:p-6 space-y-4">
           {/* Header */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shrink-0">
-              <QrCode className="h-5 w-5" />
+            <div
+              className={cn(
+                'flex h-10 w-10 items-center justify-center rounded-xl text-white shrink-0',
+                isSuccess ? 'bg-emerald-600' : 'bg-blue-600',
+              )}
+            >
+              {isSuccess ? (
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <QrCode className="h-5 w-5" aria-hidden="true" />
+              )}
             </div>
             <div>
-              <h2 className="font-bold text-base text-foreground">Quét mã QR để thanh toán</h2>
+              <h2 className="font-bold text-base text-foreground">
+                {isSuccess ? 'Thanh toán thành công' : 'Quét mã QR để thanh toán'}
+              </h2>
               <p className="text-xs text-muted-foreground">
                 Mã đơn: <span className="font-mono font-bold text-foreground">{order.orderNumber}</span>
               </p>
             </div>
           </div>
 
-          {/* QR Card */}
-          <SacombankPaymentCard
-            amount={finalAmount}
-            orderNumber={order.orderNumber}
-            layout="horizontal"
-            hideHeader
-          />
-
-          {/* Countdown */}
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex items-center gap-3">
-            <Clock className="h-5 w-5 text-emerald-600 shrink-0 animate-pulse" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-                Đang xử lý thanh toán…
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Hệ thống sẽ xác nhận tự động sau{' '}
-                <span className="font-bold text-emerald-600 tabular-nums">{seconds}s</span>
-              </p>
+          {isSuccess ? (
+            <div
+              className="flex flex-col items-center justify-center gap-3 py-8 animate-in fade-in duration-200"
+              role="status"
+              aria-live="polite"
+            >
+              <div className="relative flex h-20 w-20 items-center justify-center">
+                <span
+                  className="payment-success-ring absolute inset-0 rounded-full bg-emerald-500/25"
+                  aria-hidden="true"
+                />
+                <span
+                  className="payment-success-pop flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg"
+                  aria-hidden="true"
+                >
+                  <CheckCircle2 className="h-9 w-9" />
+                </span>
+              </div>
+              <p className="text-base font-bold text-emerald-700 dark:text-emerald-400">Đã thanh toán</p>
+              <p className="text-xs text-muted-foreground">Đang chuyển đến trang chi tiết đơn hàng…</p>
             </div>
-            {/* Vòng tròn đếm ngược */}
-            <svg className="h-10 w-10 shrink-0 -rotate-90" viewBox="0 0 36 36">
-              <circle
-                cx="18" cy="18" r="15.9" fill="none"
-                stroke="currentColor" strokeWidth="2"
-                className="text-muted/30"
+          ) : (
+            <>
+              {/* QR Card */}
+              <SacombankPaymentCard
+                amount={finalAmount}
+                orderNumber={order.orderNumber}
+                layout="horizontal"
+                hideHeader
               />
-              <circle
-                cx="18" cy="18" r="15.9" fill="none"
-                stroke="currentColor" strokeWidth="2.5"
-                strokeLinecap="round"
-                className="text-emerald-500 transition-all duration-1000 ease-linear"
-                style={{
-                  strokeDasharray: `${pct} 100`,
-                }}
-              />
-            </svg>
-            <span className="text-sm font-bold tabular-nums text-foreground w-6 text-center">{seconds}</span>
-          </div>
+
+              {/* Countdown */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex items-center gap-3">
+                <Clock className="h-5 w-5 text-emerald-600 shrink-0 animate-pulse" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                    Đang xử lý thanh toán…
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Hệ thống sẽ xác nhận tự động sau{' '}
+                    <span className="font-bold text-emerald-600 tabular-nums">{seconds}s</span>
+                  </p>
+                </div>
+                {/* Vòng tròn đếm ngược */}
+                <svg className="h-10 w-10 shrink-0 -rotate-90" viewBox="0 0 36 36">
+                  <circle
+                    cx="18" cy="18" r="15.9" fill="none"
+                    stroke="currentColor" strokeWidth="2"
+                    className="text-muted/30"
+                  />
+                  <circle
+                    cx="18" cy="18" r="15.9" fill="none"
+                    stroke="currentColor" strokeWidth="2.5"
+                    strokeLinecap="round"
+                    className="text-emerald-500 transition-all duration-1000 ease-linear"
+                    style={{
+                      strokeDasharray: `${pct} 100`,
+                    }}
+                  />
+                </svg>
+                <span className="text-sm font-bold tabular-nums text-foreground w-6 text-center">{seconds}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

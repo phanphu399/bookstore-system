@@ -51,6 +51,12 @@ app:
   guest-checkout:
     expire:
       enabled: false
+  # Delay ngắn để test gọi service giao hàng thủ công; nhịp quét để rất xa để
+  # scheduler nền không chạy giữa lúc test đang kiểm tra trạng thái.
+  shipping-simulation:
+    confirmed-to-shipping-seconds: 1
+    shipping-to-delivered-seconds: 1
+    poll-millis: 3600000
 
 ai:
   llm:

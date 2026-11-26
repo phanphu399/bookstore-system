@@ -272,6 +272,37 @@
   animation: pulse-glow 3s ease-in-out infinite;
 }
 
+/* Xác nhận thanh toán: tick phóng to + vòng loang. Chỉ animate transform/opacity. */
+@keyframes payment-success-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes payment-success-ring {
+  0% { opacity: 0.8; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+.payment-success-pop {
+  animation: payment-success-pop 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.payment-success-ring {
+  animation: payment-success-ring 700ms ease-out 150ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-success-pop,
+  .payment-success-ring {
+    animation: none;
+  }
+
+  .payment-success-ring {
+    opacity: 0;
+  }
+}
+
 /*=============================
   Leaflet Map & Pin Styles (Khắc phục vỡ tile do Tailwind preflight)
 =============================*/

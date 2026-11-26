@@ -163,6 +163,17 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
                                      @Param("before") Instant before,
                                      Pageable pageable);
 
+    /**
+     * Id đơn theo trạng thái hiện tại, chuyển sang trạng thái đó trước mốc {@code before}.
+     * {@code updatedAt} được Hibernate cập nhật mỗi lần đổi trạng thái nên là mốc tính delay
+     * của dịch vụ giao hàng tự động. Chỉ lấy id nên giới hạn được đẩy xuống DB.
+     */
+    @Query("select o.id from Order o where o.status = :status and o.updatedAt < :before "
+            + "order by o.updatedAt asc")
+    List<UUID> findShippingCandidateIds(@Param("status") OrderStatus status,
+                                        @Param("before") Instant before,
+                                        Pageable pageable);
+
 
     @Query("select coalesce(sum(o.totalAmount), 0) from Order o where o.status in :statuses")
     BigDecimal totalRevenue(@Param("statuses") Collection<OrderStatus> statuses);

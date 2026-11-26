@@ -1,8 +1,10 @@
 package com.bookstore;
 
+import com.bookstore.order.OrderFulfillmentService;
 import com.bookstore.support.AbstractIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * admin chuyển trạng thái (docs/03 UC-CART, UC-ORD, UC-ADM-03).
  */
 class CartOrderIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private OrderFulfillmentService fulfillmentService;
+
+    /** Đẩy updated_at về quá khứ để dịch vụ giao hàng thấy đơn đã tới hạn ngay trong test. */
+    private void makeDeliveryDue(UUID orderId) {
+        jdbc.update("update orders set updated_at = now() - interval '5 seconds' where id = ?", orderId);
+    }
 
     private JsonNode seededBook() {
         JsonNode items = json(get("/api/books?size=50&sort=newest", null)).get("items");
@@ -111,7 +121,7 @@ class CartOrderIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("Admin chuyển trạng thái hợp lệ; chuyển sai → 400 INVALID_ORDER_TRANSITION")
+    @DisplayName("Admin chỉ xác nhận; các mốc giao hàng do dịch vụ tự cập nhật")
     void adminStatusTransitions() {
         String customer = registerAndGetToken(uniqueEmail("flow"), "Secret123", "Flow User");
         String admin = adminToken();
@@ -120,19 +130,25 @@ class CartOrderIT extends AbstractIntegrationTest {
                 "bookId", book.get("id").asText(), "quantity", 1,
                 "shippingName", "Flow", "shippingPhone", "0901234567",
                 "shippingAddress", "addr", "paymentMethod", "COD"), customer));
-        String orderId = order.get("id").asText();
+        UUID orderId = UUID.fromString(order.get("id").asText());
 
         assertThat(json(patch("/api/orders/" + orderId + "/status", Map.of("status", "CONFIRMED"), admin))
                 .get("status").asText()).isEqualTo("CONFIRMED");
-        assertThat(json(patch("/api/orders/" + orderId + "/status", Map.of("status", "SHIPPING"), admin))
-                .get("status").asText()).isEqualTo("SHIPPING");
-        assertThat(json(patch("/api/orders/" + orderId + "/status", Map.of("status", "DELIVERED"), admin))
-                .get("status").asText()).isEqualTo("DELIVERED");
 
-        ResponseEntity<String> invalid = patch("/api/orders/" + orderId + "/status",
-                Map.of("status", "PENDING"), admin);
-        assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(json(invalid).get("code").asText()).isEqualTo("INVALID_ORDER_TRANSITION");
+        ResponseEntity<String> refused = patch("/api/orders/" + orderId + "/status",
+                Map.of("status", "SHIPPING"), admin);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(refused).get("code").asText()).isEqualTo("INVALID_ORDER_TRANSITION");
+
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, customer)).get("status").asText())
+                .isEqualTo("SHIPPING");
+
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, customer)).get("status").asText())
+                .isEqualTo("DELIVERED");
 
         assertThat(post("/api/orders/" + orderId + "/cancel", null, customer).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
@@ -239,5 +255,79 @@ class CartOrderIT extends AbstractIntegrationTest {
         assertThat(emailSender.sentTo(email))
                 .anyMatch(m -> m.body().contains("Quét mã VietQR thanh toán")
                         && m.body().contains("070136262120"));
+    }
+
+    @Test
+    @DisplayName("Dịch vụ giao hàng tự động gửi email ở cả hai mốc SHIPPING/DELIVERED")
+    void automaticDeliverySendsStatusEmails() {
+        String email = uniqueEmail("shipmail");
+        String token = registerAndGetToken(email, "Secret123", "Ship Mail");
+        String admin = adminToken();
+        JsonNode book = seededBook();
+        JsonNode order = json(post("/api/orders/buy-now", Map.of(
+                "bookId", book.get("id").asText(), "quantity", 1,
+                "shippingName", "Ship", "shippingPhone", "0901234567",
+                "shippingAddress", "addr", "paymentMethod", "COD"), token));
+        UUID orderId = UUID.fromString(order.get("id").asText());
+
+        assertThat(json(patch("/api/orders/" + orderId + "/status",
+                Map.of("status", "CONFIRMED"), admin)).get("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(emailSender.sentTo(email)).anyMatch(m -> m.subject().contains("Cập nhật trạng thái")
+                && m.body().contains("Chờ xác nhận") && m.body().contains("Đã xác nhận"));
+
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, token)).get("status").asText())
+                .isEqualTo("SHIPPING");
+        assertThat(emailSender.sentTo(email)).anyMatch(m -> m.subject().contains("Cập nhật trạng thái")
+                && m.body().contains("Đã xác nhận") && m.body().contains("Đang giao hàng"));
+
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, token)).get("status").asText())
+                .isEqualTo("DELIVERED");
+        assertThat(emailSender.sentTo(email)).anyMatch(m -> m.subject().contains("Cập nhật trạng thái")
+                && m.body().contains("Đang giao hàng") && m.body().contains("Đã giao thành công"));
+    }
+
+    @Test
+    @DisplayName("Huỷ đơn đang giao: hoàn kho, báo hoàn tiền và dừng tiến trình giao hàng")
+    void cancelWhileShippingStopsDeliveryAndRestocks() {
+        String email = uniqueEmail("recall");
+        String token = registerAndGetToken(email, "Secret123", "Recall User");
+        String admin = adminToken();
+        JsonNode book = seededBook();
+        UUID bookId = UUID.fromString(book.get("id").asText());
+        int stockBefore = book.get("quantity").asInt();
+
+        JsonNode order = json(post("/api/orders/buy-now", Map.of(
+                "bookId", bookId.toString(), "quantity", 2,
+                "shippingName", "Recall", "shippingPhone", "0901234567",
+                "shippingAddress", "addr", "paymentMethod", "COD"), token));
+        UUID orderId = UUID.fromString(order.get("id").asText());
+        assertThat(json(get("/api/books/" + bookId, null)).get("quantity").asInt())
+                .isEqualTo(stockBefore - 2);
+
+        assertThat(json(patch("/api/orders/" + orderId + "/status",
+                Map.of("status", "CONFIRMED"), admin)).get("status").asText()).isEqualTo("CONFIRMED");
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, token)).get("status").asText())
+                .isEqualTo("SHIPPING");
+
+        assertThat(post("/api/orders/" + orderId + "/cancel", null, token).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(json(get("/api/orders/me/" + orderId, token)).get("status").asText())
+                .isEqualTo("CANCELLED");
+        assertThat(json(get("/api/books/" + bookId, null)).get("quantity").asInt())
+                .isEqualTo(stockBefore);
+        assertThat(emailSender.sentTo(email))
+                .anyMatch(m -> m.subject().contains("đã huỷ") && m.body().contains("hoàn"));
+
+        // Đơn đã huỷ không được dịch vụ giao hàng đẩy tiếp sang DELIVERED.
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        assertThat(json(get("/api/orders/me/" + orderId, token)).get("status").asText())
+                .isEqualTo("CANCELLED");
     }
 }

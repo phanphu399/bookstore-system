@@ -187,15 +187,6 @@ export interface OrderListQuery extends PageParams {
   status?: OrderStatus | ''
 }
 
-/** Chuyển trạng thái hợp lệ phía UI (khớp state machine backend). */
-export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['SHIPPING', 'CANCELLED'],
-  SHIPPING: ['DELIVERED'],
-  DELIVERED: [],
-  CANCELLED: [],
-}
-
 // ------------------------------------------------------------------ Review
 
 export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED'

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -29,10 +30,25 @@ class OrderAdminWorkflowIT extends AbstractIntegrationTest {
     private String admin;
     private String customerToken;
 
+    @Autowired
+    private OrderFulfillmentService fulfillmentService;
+
     @BeforeEach
     void setUp() {
         admin = adminToken();
         customerToken = registerAndGetToken(uniqueEmail("op"), "Secret123", "Khách Vận Hành");
+    }
+
+    private void makeDeliveryDue(UUID orderId) {
+        jdbc.update("update orders set updated_at = now() - interval '5 seconds' where id = ?", orderId);
+    }
+
+    private void deliver(UUID orderId) {
+        json(patch("/api/orders/" + orderId + "/status", Map.of("status", "CONFIRMED"), admin));
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
+        makeDeliveryDue(orderId);
+        fulfillmentService.advanceShipments();
     }
 
     // ------------------------------------------------------ Batch status
@@ -62,21 +78,12 @@ class OrderAdminWorkflowIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("Batch bỏ qua đơn không đúng luồng nhưng vẫn cập nhật các đơn còn lại")
     void batchSkipsInvalidOrderWithoutAbortingTheRest() {
-        UUID confirmed = checkoutId();
+        UUID pending = checkoutId();
         UUID delivered = checkoutId();
         UUID missing = UUID.randomUUID();
+        deliver(delivered);
 
-        assertThat(json(patch("/api/orders/" + confirmed + "/status",
-                Map.of("status", "CONFIRMED"), admin)).get("status").asText()).isEqualTo("CONFIRMED");
-        // Luồng đơn đã giao phải đi hết CONFIRMED → SHIPPING → DELIVERED.
-        assertThat(json(patch("/api/orders/" + delivered + "/status",
-                Map.of("status", "CONFIRMED"), admin)).get("status").asText()).isEqualTo("CONFIRMED");
-        assertThat(json(patch("/api/orders/" + delivered + "/status",
-                Map.of("status", "SHIPPING"), admin)).get("status").asText()).isEqualTo("SHIPPING");
-        assertThat(json(patch("/api/orders/" + delivered + "/status",
-                Map.of("status", "DELIVERED"), admin)).get("status").asText()).isEqualTo("DELIVERED");
-
-        JsonNode result = json(batch(List.of(confirmed, delivered, missing), "SHIPPING"));
+        JsonNode result = json(batch(List.of(pending, delivered, missing), "CONFIRMED"));
 
         assertThat(result.get("requested").asInt()).isEqualTo(3);
         assertThat(result.get("succeeded").asInt()).isEqualTo(1);
@@ -87,20 +94,37 @@ class OrderAdminWorkflowIT extends AbstractIntegrationTest {
         for (JsonNode item : result.get("items")) {
             byId.put(item.get("orderId").asText(), item);
         }
-        assertThat(byId.get(confirmed.toString()).get("updated").asBoolean()).isTrue();
-        assertThat(byId.get(confirmed.toString()).get("fromStatus").asText()).isEqualTo("CONFIRMED");
-        assertThat(byId.get(confirmed.toString()).get("toStatus").asText()).isEqualTo("SHIPPING");
-        // Đơn đã giao không thể quay lại "đang giao" → bị bỏ qua kèm lý do.
+        assertThat(byId.get(pending.toString()).get("updated").asBoolean()).isTrue();
+        assertThat(byId.get(pending.toString()).get("fromStatus").asText()).isEqualTo("PENDING");
+        assertThat(byId.get(pending.toString()).get("toStatus").asText()).isEqualTo("CONFIRMED");
+        // Đơn đã giao không thể quay lại "chờ xác nhận" → bị bỏ qua kèm lý do.
         assertThat(byId.get(delivered.toString()).get("updated").asBoolean()).isFalse();
         assertThat(byId.get(delivered.toString()).get("reason").asText()).isNotBlank();
         // Id không tồn tại cũng phải báo riêng, không làm cả lô lỗi 500.
         assertThat(byId.get(missing.toString()).get("updated").asBoolean()).isFalse();
         assertThat(byId.get(missing.toString()).get("reason").asText()).isNotBlank();
 
-        assertThat(json(get("/api/orders/" + confirmed, admin)).get("status").asText())
-                .isEqualTo("SHIPPING");
         assertThat(json(get("/api/orders/" + delivered, admin)).get("status").asText())
                 .isEqualTo("DELIVERED");
+    }
+
+    @Test
+    @DisplayName("Admin không tự đẩy được sang đang giao/đã giao (kể cả batch)")
+    void adminCannotAdvanceDeliveryStatus() {
+        UUID orderId = checkoutId();
+        assertThat(json(patch("/api/orders/" + orderId + "/status",
+                Map.of("status", "CONFIRMED"), admin)).get("status").asText()).isEqualTo("CONFIRMED");
+
+        ResponseEntity<String> single = patch("/api/orders/" + orderId + "/status",
+                Map.of("status", "SHIPPING"), admin);
+        assertThat(single.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(single).get("code").asText()).isEqualTo("INVALID_ORDER_TRANSITION");
+
+        JsonNode batchResult = json(batch(List.of(orderId), "DELIVERED"));
+        assertThat(batchResult.get("succeeded").asInt()).isZero();
+        assertThat(batchResult.get("failed").asInt()).isEqualTo(1);
+        assertThat(json(get("/api/orders/" + orderId, admin)).get("status").asText())
+                .isEqualTo("CONFIRMED");
     }
 
     @Test

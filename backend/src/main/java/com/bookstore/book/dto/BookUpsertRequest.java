@@ -24,6 +24,9 @@ public record BookUpsertRequest(
         @Size(max = 500, message = "URL ảnh tối đa 500 ký tự")
         String imageUrl,
 
+        @Size(max = 255, message = "imagePublicId tối đa 255 ký tự")
+        String imagePublicId,
+
         @NotNull(message = "Giá không được để trống")
         @DecimalMin(value = "0.0", message = "Giá phải >= 0")
         BigDecimal price,

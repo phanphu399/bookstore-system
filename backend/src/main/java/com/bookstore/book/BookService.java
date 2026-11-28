@@ -17,6 +17,7 @@ import com.bookstore.common.domain.SyncStatus;
 import com.bookstore.common.exception.BadRequestException;
 import com.bookstore.common.exception.ConflictException;
 import com.bookstore.common.exception.NotFoundException;
+import com.bookstore.media.CloudinaryService;
 import com.bookstore.order.OrderRepository;
 import com.bookstore.order.OrderStatus;
 import com.bookstore.publisher.Publisher;
@@ -69,6 +70,7 @@ public class BookService {
     private final AuditService auditService;
     /** Nhật ký tìm kiếm (V58) — dữ liệu cho báo cáo hành vi tìm kiếm. */
     private final com.bookstore.search.SearchLogService searchLogService;
+    private final CloudinaryService cloudinaryService;
 
     public BookService(BookRepository bookRepository,
                        CategoryRepository categoryRepository,
@@ -80,7 +82,8 @@ public class BookService {
                        JdbcTemplate jdbcTemplate,
                        BookVectorIndexer bookVectorIndexer,
                        AuditService auditService,
-                       com.bookstore.search.SearchLogService searchLogService) {
+                       com.bookstore.search.SearchLogService searchLogService,
+                       CloudinaryService cloudinaryService) {
         this.bookRepository = bookRepository;
         this.categoryRepository = categoryRepository;
         this.authorRepository = authorRepository;
@@ -92,6 +95,7 @@ public class BookService {
         this.bookVectorIndexer = bookVectorIndexer;
         this.auditService = auditService;
         this.searchLogService = searchLogService;
+        this.cloudinaryService = cloudinaryService;
     }
 
     // ------------------------------------------------------ Browse
@@ -815,6 +819,7 @@ public class BookService {
         // Chụp trạng thái cũ trước khi ghi đè để mô tả nhật ký đọc được, không cần truy vấn thêm.
         boolean wasActive = book.isActive();
         String previousImageUrl = book.getImageUrl();
+        String previousPublicId = book.getImagePublicId();
         boolean relevantChanged = apply(book, request);
         if (request.slug() != null && !request.slug().isBlank()) {
             book.setSlug(BookMappers.slugifyUnique(request, slug ->
@@ -823,6 +828,9 @@ public class BookService {
             book.setSlug(Slugs.slugify(book.getTitle()));
         }
         Book saved = bookRepository.save(book);
+        if (previousPublicId != null && !previousPublicId.equals(saved.getImagePublicId())) {
+            cloudinaryService.destroyIfOwned(previousPublicId);
+        }
         if (relevantChanged) {
             bookVectorIndexer.enqueueUpsert(saved.getId());
         }
@@ -835,10 +843,10 @@ public class BookService {
                     "Chuyển sách " + saved.getTitle() + " sang " + (request.active() ? "đang bán" : "đang ẩn"),
                     "bookId=" + saved.getId());
         }
-        // Hệ thống không có endpoint upload riêng: đổi imageUrl trong form = admin tải ảnh bìa mới.
-        if (request.imageUrl() != null && !request.imageUrl().equals(previousImageUrl)) {
+        // Đổi imageUrl sang link mới -> ghi nhật ký đổi ảnh bìa.
+        if (saved.getImageUrl() != null && !saved.getImageUrl().equals(previousImageUrl)) {
             auditService.record(AuditActions.BOOK_IMAGE_UPLOADED, AuditActions.RESOURCE_BOOK,
-                    "Tải ảnh bìa sách: " + saved.getTitle(), request.imageUrl());
+                    "Tải ảnh bìa sách: " + saved.getTitle(), saved.getImageUrl());
         }
         return response;
     }
@@ -873,7 +881,19 @@ public class BookService {
             book.setDescription(r.description());
         }
         if (r.imageUrl() != null) {
-            book.setImageUrl(r.imageUrl());
+            String nextUrl = blankToNull(r.imageUrl());
+            String previousUrl = book.getImageUrl();
+            book.setImageUrl(nextUrl);
+            if (nextUrl == null) {
+                book.setImagePublicId(null);
+            } else if (r.imagePublicId() != null) {
+                book.setImagePublicId(blankToNull(r.imagePublicId()));
+            } else if (!nextUrl.equals(previousUrl)) {
+                // Dán URL ngoài mới thay cho ảnh Cloudinary trước đó -> xoá public_id cũ.
+                book.setImagePublicId(null);
+            }
+        } else if (r.imagePublicId() != null) {
+            book.setImagePublicId(blankToNull(r.imagePublicId()));
         }
         if (r.price() != null) {
             book.setPrice(r.price());
@@ -920,9 +940,11 @@ public class BookService {
         Book book = bookRepository.findAdminById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy sách."));
         UUID bookId = book.getId();
         String title = book.getTitle();
+        String imagePublicId = book.getImagePublicId();
         // Xoá thật: FK CASCADE dọn cart_items/tài liệu/đánh giá, order_items giữ
         // lại dòng đơn với book_id = NULL (đã có snapshot tiêu đề/giá).
         bookRepository.delete(book);
+        cloudinaryService.destroyIfOwned(imagePublicId);
         bookVectorIndexer.enqueueDelete(bookId);
         auditService.record(AuditActions.BOOK_DELETED, AuditActions.RESOURCE_BOOK,
                 "Xoá sách: " + title, "bookId=" + id);

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { optimizeCloudinaryUrl } from '@/lib/cloudinary.ts'
 import { cn } from '@/lib/utils.ts'
 
 export interface ImageWithFallbackProps {
@@ -10,16 +11,29 @@ export interface ImageWithFallbackProps {
   className?: string
   /** Nội dung placeholder tùy biến (mặc định: icon BookOpen). */
   fallback?: ReactNode
+  /** Chiều rộng tối đa khi tối ưu ảnh Cloudinary (`c_limit,w_<width>`). Mặc định 400. */
+  width?: number
 }
 
 /**
  * Ảnh bìa có fallback khi: thiếu src, tải fail (onError), hoặc URL chết.
- * Bảo toàn: src/alt/class/dimensions từ call-site (wrapper bên ngoài giữ kích thước),
- * business logic. Mới: xử lý ảnh lỗi -> placeholder muted (8.5A, docs/phase8.5-ui-data-plan.md).
+ * Tự động tối ưu URL Cloudinary (`f_auto,q_auto,c_limit,w_<width>`).
  */
-export function ImageWithFallback({ src, alt, className, fallback }: ImageWithFallbackProps) {
+export function ImageWithFallback({
+  src,
+  alt,
+  className,
+  fallback,
+  width = 400,
+}: ImageWithFallbackProps) {
   const [failed, setFailed] = useState(false)
-  const showFallback = !src || failed
+  const resolvedSrc = optimizeCloudinaryUrl(src, width)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [resolvedSrc])
+
+  const showFallback = !resolvedSrc || failed
 
   if (showFallback) {
     return (
@@ -35,7 +49,7 @@ export function ImageWithFallback({ src, alt, className, fallback }: ImageWithFa
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"

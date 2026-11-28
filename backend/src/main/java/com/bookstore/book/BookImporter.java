@@ -157,7 +157,7 @@ public class BookImporter implements CatalogImporter {
         // hệ để null ở bước này được — chúng không có ràng buộc @NotNull, và giá trị
         // thật sẽ được Bean Validation kiểm lại ở lúc tạo sách.
         cells.validateBean(new BookUpsertRequest(
-                title, isbn, description, imageUrl, price, quantity, publicationYear,
+                title, isbn, description, imageUrl, null, price, quantity, publicationYear,
                 null, null, null, level, ageRange, topics, null, null, null, active, null), ctx);
         if (ctx.hasRowErrors()) {
             return false;
@@ -171,7 +171,7 @@ public class BookImporter implements CatalogImporter {
         }
 
         BookUpsertRequest request = new BookUpsertRequest(
-                title, isbn, description, imageUrl, price, quantity, publicationYear,
+                title, isbn, description, imageUrl, null, price, quantity, publicationYear,
                 authorId, publisherId, categoryId, level, ageRange, topics,
                 null, null, null, active, null);
 

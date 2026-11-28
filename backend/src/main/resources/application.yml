@@ -280,3 +280,10 @@ app:
     client-id: ${GOOGLE_CLIENT_ID:}
     client-secret: ${GOOGLE_CLIENT_SECRET:}
     frontend-redirect-url: ${GOOGLE_FRONTEND_REDIRECT_URL:http://localhost:5173/login}
+  # Lưu trữ ảnh bìa sách trên Cloudinary (Signed Upload). Rỗng = tắt upload Cloudinary.
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    upload-folder: ${CLOUDINARY_UPLOAD_FOLDER:novera/dev/books}
+    cleanup-enabled: ${CLOUDINARY_CLEANUP_ENABLED:false}

@@ -27,6 +27,7 @@ public final class BookMappers {
                 b.getIsbn(),
                 b.getDescription(),
                 b.getImageUrl(),
+                b.getImagePublicId(),
                 b.getPrice(),
                 b.getQuantity(),
                 b.inStock(),

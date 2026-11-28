@@ -76,6 +76,7 @@ export interface BookSuggestion {
 export interface BookDetailResponse extends BookListResponse {
   isbn: string | null
   description: string | null
+  imagePublicId?: string | null
   ageRange: string | null
   aiMetadata: AiMetadata
   active: boolean
@@ -88,6 +89,7 @@ export interface BookUpsertRequest {
   isbn?: string | null
   description?: string | null
   imageUrl?: string | null
+  imagePublicId?: string | null
   price: number
   quantity: number
   publicationYear?: number | null

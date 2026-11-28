@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -7,16 +7,22 @@ import {
   Coins,
   Eye,
   Image,
+  Link2,
+  Loader2,
   Pencil,
   PlusCircle,
   Save,
   Sparkles,
+  Trash2,
+  UploadCloud,
 } from 'lucide-react'
 import { booksApi } from '@/api/books.ts'
 import { adminApi } from '@/api/admin.ts'
+import { mediaApi } from '@/api/media.ts'
 import { authorsApi, categoriesApi, publishersApi } from '@/api/catalog.ts'
 import { errorMessage } from '@/api/client.ts'
 import { fieldErrorsFrom } from '@/lib/api-error.ts'
+import { optimizeCloudinaryUrl } from '@/lib/cloudinary.ts'
 import { formatCurrency, formatCompactVnd, numberToVietnameseWords } from '@/lib/format.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
 import { BOOK_LEVELS, type BookLevel, type BookUpsertRequest } from '@/types/catalog.ts'
@@ -40,6 +46,7 @@ interface BookFormState {
   isbn: string
   description: string
   imageUrl: string
+  imagePublicId: string
   price: string
   quantity: string
   publicationYear: string
@@ -60,6 +67,7 @@ const EMPTY: BookFormState = {
   isbn: '',
   description: '',
   imageUrl: '',
+  imagePublicId: '',
   price: '0',
   quantity: '10',
   publicationYear: String(new Date().getFullYear()),
@@ -132,7 +140,10 @@ export function BookFormDialog({
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [imagePreviewError, setImagePreviewError] = useState(false)
+  const [showManualUrl, setShowManualUrl] = useState(false)
+  const [isDraggingCover, setIsDraggingCover] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const detail = useQuery({
     queryKey: ['admin', 'books', 'detail', id ?? ''],
@@ -158,6 +169,7 @@ export function BookFormDialog({
         isbn: book.isbn ?? '',
         description: book.description ?? '',
         imageUrl: book.imageUrl ?? '',
+        imagePublicId: book.imagePublicId ?? '',
         price: String(book.price),
         quantity: String(book.quantity),
         publicationYear: book.publicationYear ? String(book.publicationYear) : '',
@@ -180,6 +192,49 @@ export function BookFormDialog({
     if (field === 'imageUrl') {
       setImagePreviewError(false)
     }
+  }
+
+  const uploadCover = useMutation({
+    mutationFn: (file: File) => mediaApi.upload(file, 'books'),
+    onSuccess: (res) => {
+      setForm((current) => ({
+        ...current,
+        imageUrl: res.url,
+        imagePublicId: res.publicId,
+      }))
+      setImagePreviewError(false)
+      setErrors((prev) => {
+        if (!prev.imageUrl) return prev
+        const next = { ...prev }
+        delete next.imageUrl
+        return next
+      })
+      toast.success('Đã tải ảnh bìa lên Cloudinary')
+    },
+    onError: (error) => {
+      toast.error('Tải ảnh bìa thất bại', errorMessage(error))
+    },
+  })
+
+  const handleCoverFile = (file?: File | null) => {
+    if (!file) return
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    if (file.type && !allowed.includes(file.type.toLowerCase())) {
+      toast.error('Định dạng ảnh không hợp lệ', 'Chỉ hỗ trợ tệp JPG, PNG hoặc WebP.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ảnh quá lớn', 'Dung lượng ảnh tối đa là 5MB.')
+      return
+    }
+    uploadCover.mutate(file)
+  }
+
+  const handleCoverDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setIsDraggingCover(false)
+    const file = event.dataTransfer.files?.[0]
+    handleCoverFile(file)
   }
 
   // Tăng nhanh giá tiền
@@ -288,7 +343,8 @@ export function BookFormDialog({
       quantity: Number(form.quantity),
       isbn: form.isbn || null,
       description: form.description || null,
-      imageUrl: form.imageUrl || null,
+      imageUrl: form.imageUrl.trim(),
+      imagePublicId: form.imagePublicId || null,
       publicationYear: form.publicationYear ? Number(form.publicationYear) : null,
       authorId: form.authorId || null,
       publisherId: form.publisherId || null,
@@ -740,51 +796,125 @@ export function BookFormDialog({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-6 space-y-6">
-              {/* URL ảnh & Preview */}
+              {/* Upload ảnh bìa & Preview */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                 <div className="md:col-span-2 space-y-3">
                   <Field
-                    label="Đường dẫn ảnh bìa sách (URL)"
-                    htmlFor="imageUrl"
+                    label="Ảnh bìa sách"
+                    htmlFor="book-cover-file"
                     error={errors.imageUrl}
-                    tooltip="Đường dẫn ảnh trực tiếp (JPG, PNG, WebP) từ CDN hoặc dịch vụ lưu trữ."
+                    tooltip="Tải ảnh trực tiếp lên Cloudinary (JPG, PNG, WebP tối đa 5MB)."
                   >
-                    <Input
-                      id="imageUrl"
-                      value={form.imageUrl}
-                      onChange={(e) => setField('imageUrl', e.target.value)}
-                      placeholder="https://images.unsplash.com/..."
-                      className="h-10 rounded-xl text-xs font-mono"
+                    <input
+                      ref={fileInputRef}
+                      id="book-cover-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(e) => {
+                        handleCoverFile(e.target.files?.[0])
+                        e.target.value = ''
+                      }}
                     />
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        setIsDraggingCover(true)
+                      }}
+                      onDragLeave={() => setIsDraggingCover(false)}
+                      onDrop={handleCoverDrop}
+                      onClick={() => !uploadCover.isPending && fileInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && !uploadCover.isPending) {
+                          e.preventDefault()
+                          fileInputRef.current?.click()
+                        }
+                      }}
+                      className={cn(
+                        'flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors cursor-pointer',
+                        isDraggingCover
+                          ? 'border-primary bg-primary/5'
+                          : 'border-border/80 bg-muted/20 hover:border-primary/60 hover:bg-muted/40',
+                        uploadCover.isPending && 'pointer-events-none opacity-70',
+                      )}
+                    >
+                      {uploadCover.isPending ? (
+                        <>
+                          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                          <p className="text-xs font-semibold text-foreground">
+                            Đang tải ảnh lên Cloudinary…
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <UploadCloud className="h-5 w-5" />
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-semibold text-foreground">
+                              Chọn ảnh từ máy hoặc kéo thả vào đây
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Hỗ trợ JPG, PNG, WebP • Tối đa 5MB • Tự động lưu trên Cloudinary
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </Field>
 
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    <span className="text-muted-foreground text-[11px]">Ảnh mẫu:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setField(
-                          'imageUrl',
-                          'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=800',
-                        )
-                      }
-                      className="rounded-md border border-border/70 px-2 py-0.5 text-[11px] text-primary hover:bg-muted cursor-pointer"
+                      onClick={() => setShowManualUrl((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                     >
-                      Bìa mẫu 1
+                      <Link2 className="h-3.5 w-3.5" />
+                      <span>{showManualUrl ? 'Ẩn ô dán link ngoài' : 'Hoặc dán link ảnh ngoài'}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setField(
-                          'imageUrl',
-                          'https://images.unsplash.com/photo-1532012164546-f432f2e3edd4?auto=format&fit=crop&q=80&w=800',
-                        )
-                      }
-                      className="rounded-md border border-border/70 px-2 py-0.5 text-[11px] text-primary hover:bg-muted cursor-pointer"
-                    >
-                      Bìa mẫu 2
-                    </button>
+
+                    {form.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((current) => ({
+                            ...current,
+                            imageUrl: '',
+                            imagePublicId: '',
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Xoá ảnh bìa</span>
+                      </button>
+                    )}
                   </div>
+
+                  {showManualUrl && (
+                    <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/20 p-3">
+                      <label htmlFor="imageUrl" className="block text-[11px] font-semibold text-muted-foreground">
+                        Đường dẫn ảnh ngoài (URL)
+                      </label>
+                      <Input
+                        id="imageUrl"
+                        value={form.imageUrl}
+                        onChange={(e) => {
+                          const next = e.target.value
+                          setForm((current) => ({
+                            ...current,
+                            imageUrl: next,
+                            imagePublicId: next === current.imageUrl ? current.imagePublicId : '',
+                          }))
+                          setImagePreviewError(false)
+                        }}
+                        placeholder="https://..."
+                        className="h-9 rounded-lg text-xs font-mono"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Preview Bìa */}
@@ -795,7 +925,7 @@ export function BookFormDialog({
                   <div className="relative h-44 w-32 overflow-hidden rounded-xl border-2 border-border/80 bg-muted/40 shadow-xs flex items-center justify-center">
                     {form.imageUrl && !imagePreviewError ? (
                       <img
-                        src={form.imageUrl}
+                        src={optimizeCloudinaryUrl(form.imageUrl, 400) ?? undefined}
                         alt="Bìa sách"
                         onError={() => setImagePreviewError(true)}
                         className="h-full w-full object-cover"

@@ -40,3 +40,5 @@ backend/data/
 
 # Báo cáo niên luận (tài liệu cục bộ, không commit)
 documennt_important/
+*.docx
+infra/scripts/.migrate-covers-state.json

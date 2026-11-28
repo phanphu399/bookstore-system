@@ -13,6 +13,7 @@ public record BookDetailResponse(
         String isbn,
         String description,
         String imageUrl,
+        String imagePublicId,
         BigDecimal price,
         int quantity,
         boolean inStock,

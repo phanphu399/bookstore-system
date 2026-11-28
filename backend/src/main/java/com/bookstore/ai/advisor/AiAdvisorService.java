@@ -279,13 +279,13 @@ public class AiAdvisorService {
             if (candidates.isEmpty()) {
                 return finish(userId, request.conversationId(), query, AiIntents.BOOK_SEARCH, null,
                         List.of(), AiPromptTemplates.ASK_FOR_MORE_MESSAGE, true,
-                        "ADVISOR_LLM_FAILED", 0, start);
+                        "ADVISOR_LLM_FAILED", 0, start, attachmentText);
             }
             List<AiRecommendation> recommendations =
                     RecommendationValidator.topCandidates(filterBooks(candidates, preCriteria), maxRecommendations);
             return finish(userId, request.conversationId(), query, AiIntents.BOOK_SEARCH, preCriteria,
                     ground(recommendations), AiPromptTemplates.LLM_FALLBACK_MESSAGE, true,
-                    "ADVISOR_LLM_FAILED", candidateCount, start);
+                    "ADVISOR_LLM_FAILED", candidateCount, start, attachmentText);
         }
 
         BookCriteria criteria = titleHint != null ? titleHint.criteria() : outcome.criteria();
@@ -297,19 +297,19 @@ public class AiAdvisorService {
             if (PrivateQueryGuard.isPrivate(query) && !PrivateQueryGuard.isExplicitSearch(query)) {
                 log.info("Advisor: chặn câu hỏi riêng tư (PRIVACY_GUARD)");
                 return finish(userId, request.conversationId(), query, AiIntents.CHAT_OTHER, null,
-                        List.of(), PrivateQueryGuard.refusalMessage(), false, null, 0, start);
+                        List.of(), PrivateQueryGuard.refusalMessage(), false, null, 0, start, attachmentText);
             }
             // CHAT_OTHER ("bạn là ai?", chào hỏi, phiếm, hỏi thông tin tài khoản, định nghĩa...)
             if (AiIntents.CHAT_OTHER.equals(intent)) {
                 log.info("Advisor: hội thoại (CHAT_OTHER)");
                 return finish(userId, request.conversationId(), query, AiIntents.CHAT_OTHER, null,
                         List.of(), messageOr(outcome.message(), AiPromptTemplates.PERSONA_INTRO_MESSAGE),
-                        false, null, 0, start);
+                        false, null, 0, start, attachmentText);
             }
             log.info("Advisor: thiếu tiêu chí hoặc câu hỏi chung, gửi message phản hồi");
             return finish(userId, request.conversationId(), query, intent, null,
                     List.of(), messageOr(outcome.message(), AiPromptTemplates.ASK_FOR_MORE_MESSAGE),
-                    false, null, 0, start);
+                    false, null, 0, start, attachmentText);
         }
 
         int effectiveMax = (criteria.limit() != null && criteria.limit() > 0)
@@ -323,13 +323,13 @@ public class AiAdvisorService {
             List<BookListResponse> browse = browseByCriteria(criteria, effectiveMax * 4, effectiveMax * 2);
             if (browse.isEmpty()) {
                 return finish(userId, request.conversationId(), query, intent, criteria,
-                        List.of(), GroundedMessage.noResult(), false, null, 0, start);
+                        List.of(), GroundedMessage.noResult(), false, null, 0, start, attachmentText);
             }
             List<AiRecommendation> recommendations =
                     RecommendationValidator.topCandidates(browse, effectiveMax);
             return finish(userId, request.conversationId(), query, intent, criteria,
                     ground(recommendations), GroundedMessage.advice(intent, recommendations), false,
-                    null, browse.size(), start);
+                    null, browse.size(), start, attachmentText);
         }
 
         // 3b. Retrieval không có candidates nhưng LLM trích được tiêu chí → bù bằng browse
@@ -338,13 +338,13 @@ public class AiAdvisorService {
             List<BookListResponse> supplement = browseByCriteria(criteria, effectiveMax * 4, effectiveMax * 2);
             if (supplement.isEmpty()) {
                 return finish(userId, request.conversationId(), query, intent, criteria,
-                        List.of(), GroundedMessage.noResult(), true, "RETRIEVAL_FALLBACK", 0, start);
+                        List.of(), GroundedMessage.noResult(), true, "RETRIEVAL_FALLBACK", 0, start, attachmentText);
             }
             List<AiRecommendation> recommendations =
                     RecommendationValidator.topCandidates(supplement, effectiveMax);
             return finish(userId, request.conversationId(), query, intent, criteria,
                     ground(recommendations), GroundedMessage.advice(intent, recommendations), true,
-                    "RETRIEVAL_FALLBACK", supplement.size(), start);
+                    "RETRIEVAL_FALLBACK", supplement.size(), start, attachmentText);
         }
 
         // 4. Validate chống hallucination: chỉ giữ bookId có thật trong candidates.
@@ -355,7 +355,7 @@ public class AiAdvisorService {
             recommendations = RecommendationValidator.topCandidates(filterBooks(candidates, criteria), effectiveMax);
             return finish(userId, request.conversationId(), query, intent, criteria,
                     ground(recommendations), AiPromptTemplates.LLM_FALLBACK_MESSAGE, true,
-                    "ALL_CANDIDATES_INVALID", candidateCount, start);
+                    "ALL_CANDIDATES_INVALID", candidateCount, start, attachmentText);
         }
 
         // 5. Post-filter theo tiêu chí (giá/trình độ/đánh giá/tồn kho). Toàn bộ bị loại → bù
@@ -366,21 +366,21 @@ public class AiAdvisorService {
             if (supplement.isEmpty()) {
                 return finish(userId, request.conversationId(), query, intent, criteria,
                         List.of(), GroundedMessage.noResult(), usedFallback,
-                        usedFallback ? "RETRIEVAL_FALLBACK" : null, candidateCount, start);
+                        usedFallback ? "RETRIEVAL_FALLBACK" : null, candidateCount, start, attachmentText);
             }
             List<AiRecommendation> fallbackRecs =
                     RecommendationValidator.topCandidates(supplement, effectiveMax);
             fallbackRecs = guaranteePinned(fallbackRecs, pin.firstPinId(), candidates, effectiveMax);
             return finish(userId, request.conversationId(), query, intent, criteria,
                     ground(fallbackRecs), GroundedMessage.advice(intent, fallbackRecs), true,
-                    "RETRIEVAL_FALLBACK", supplement.size(), start);
+                    "RETRIEVAL_FALLBACK", supplement.size(), start, attachmentText);
         }
 
         filtered = guaranteePinned(filtered, pin.firstPinId(), candidates, effectiveMax);
         String message = replyMessage(outcome.message(), intent, filtered);
         return finish(userId, request.conversationId(), query, intent, criteria,
                 ground(filtered), message, usedFallback, usedFallback ? "RETRIEVAL_FALLBACK" : null,
-                candidateCount, start);
+                candidateCount, start, attachmentText);
     }
 
     /**
@@ -918,7 +918,8 @@ private void emitStage(Consumer<String> stage, String name) {
                                      boolean usedFallback,
                                      String fallbackReason,
                                      int candidateCount,
-                                     long start) {
+                                     long start,
+                                     String attachmentText) {
         // Snapshot lưu lên server để tái dựng lịch sử đầy đủ; meta để trống vì
         // conversationId chưa biết ở thời điểm lưu.
         AiAdvisorResponse snapshot = new AiAdvisorResponse(intent, criteria, recommendations,
@@ -929,7 +930,7 @@ private void emitStage(Consumer<String> stage, String name) {
         if (userId != null) {
             try {
                 storedConversationId = conversationService.recordAdvisorTurn(
-                        userId, conversationId, query, snapshot);
+                        userId, conversationId, query, snapshot, attachmentText);
             } catch (Exception ex) {
                 log.warn("Advisor: không lưu được hội thoại: {}", ex.getMessage());
             }

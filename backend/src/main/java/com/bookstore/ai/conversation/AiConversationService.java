@@ -36,6 +36,8 @@ public class AiConversationService {
     private static final Logger log = LoggerFactory.getLogger(AiConversationService.class);
 
     private static final int MAX_TITLE_LENGTH = 200;
+    /** Giới hạn nội dung tệp đính kèm đưa vào lịch sử (tránh phình prompt các lượt sau). */
+    private static final int MAX_HISTORY_ATTACHMENT_CHARS = 4_000;
 
     private final AiConversationRepository conversationRepository;
     private final AiMessageRepository messageRepository;
@@ -63,8 +65,27 @@ public class AiConversationService {
                                   UUID conversationId,
                                   String query,
                                   AiAdvisorResponse response) {
+        return recordAdvisorTurn(userId, conversationId, query, response, null);
+    }
+
+    /**
+     * Ghi lượt advisor kèm nội dung ảnh/file đã trích xuất. Lưu vào {@code meta} của tin
+     * nhắn USER để {@link #recentTurns} đưa vào ngữ cảnh cho các câu hỏi tiếp nối — nếu
+     * không, người dùng phải đính kèm lại tệp cho mỗi câu hỏi.
+     */
+    @Transactional
+    public UUID recordAdvisorTurn(UUID userId,
+                                  UUID conversationId,
+                                  String query,
+                                  AiAdvisorResponse response,
+                                  String attachmentText) {
         AiConversation conversation = resolveConversation(userId, conversationId, query, AiKind.ADVISOR);
-        saveMessage(conversation.getId(), AiMessageRole.USER, query, null);
+        Map<String, Object> userMeta = new LinkedHashMap<>();
+        if (attachmentText != null && !attachmentText.isBlank()) {
+            userMeta.put("attachmentText", truncateForHistory(attachmentText));
+        }
+        saveMessage(conversation.getId(), AiMessageRole.USER, query,
+                userMeta.isEmpty() ? null : toJson(userMeta));
         List<UUID> sourceIds = response.recommendations() == null ? List.of()
                 : response.recommendations().stream().map(r -> r.book().id()).toList();
         Map<String, Object> meta = new LinkedHashMap<>();
@@ -199,6 +220,20 @@ public class AiConversationService {
             }
             String speaker = message.getRole() == AiMessageRole.USER ? "Người dùng" : "Trợ lý";
             StringBuilder turn = new StringBuilder(speaker).append(": ").append(content.trim());
+            if (message.getRole() == AiMessageRole.USER && message.getMeta() != null && !message.getMeta().isBlank()) {
+                try {
+                    com.fasterxml.jackson.databind.JsonNode metaNode = objectMapper.readTree(message.getMeta());
+                    String attachmentText = metaNode.path("attachmentText").asText("");
+                    if (!attachmentText.isBlank()) {
+                        turn.append("\n  [Nội dung tệp đính kèm: ")
+                                .append(attachmentText, 0,
+                                        Math.min(attachmentText.length(), MAX_HISTORY_ATTACHMENT_CHARS))
+                                .append(']');
+                    }
+                } catch (Exception ex) {
+                    log.trace("Không đọc được tệp đính kèm trong lịch sử: {}", ex.getMessage());
+                }
+            }
             if (message.getRole() == AiMessageRole.ASSISTANT && message.getMeta() != null && !message.getMeta().isBlank()) {
                 try {
                     com.fasterxml.jackson.databind.JsonNode metaNode = objectMapper.readTree(message.getMeta());
@@ -298,6 +333,12 @@ public class AiConversationService {
         }
         String trimmed = value.trim();
         return trimmed.length() <= MAX_TITLE_LENGTH ? trimmed : trimmed.substring(0, MAX_TITLE_LENGTH);
+    }
+
+    private String truncateForHistory(String value) {
+        String trimmed = value.trim();
+        return trimmed.length() <= MAX_HISTORY_ATTACHMENT_CHARS ? trimmed
+                : trimmed.substring(0, MAX_HISTORY_ATTACHMENT_CHARS) + "\n… (đã cắt bớt)";
     }
 
     private String toJson(Map<String, Object> meta) {

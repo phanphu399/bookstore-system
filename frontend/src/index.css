@@ -54,6 +54,15 @@
   --input: oklch(0.92 0.008 260);
   --ring: oklch(0.49 0.23 268);
   --focus-ring: oklch(0.49 0.23 268);
+
+  /* Chart palette — dùng cho biểu đồ tròn/cột; bảng màu blindness-safe. */
+  --chart-1: oklch(0.55 0.22 264);
+  --chart-2: oklch(0.60 0.12 181);
+  --chart-3: oklch(0.68 0.16 58);
+  --chart-4: oklch(0.55 0.24 296);
+  --chart-5: oklch(0.60 0.24 350);
+  --chart-6: oklch(0.62 0.14 220);
+  --chart-other: oklch(0.78 0.01 260);
 }
 
 .dark {
@@ -99,6 +108,14 @@
   --input: oklch(0.24 0.025 260);
   --ring: oklch(0.66 0.21 268);
   --focus-ring: oklch(0.66 0.21 268);
+
+  --chart-1: oklch(0.68 0.18 264);
+  --chart-2: oklch(0.70 0.12 181);
+  --chart-3: oklch(0.76 0.15 65);
+  --chart-4: oklch(0.68 0.20 296);
+  --chart-5: oklch(0.70 0.20 350);
+  --chart-6: oklch(0.72 0.13 220);
+  --chart-other: oklch(0.45 0.01 260);
 }
 
 @theme inline {
@@ -127,6 +144,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-other: var(--chart-other);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

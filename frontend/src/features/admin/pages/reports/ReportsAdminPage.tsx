@@ -19,8 +19,10 @@ import { ReportBreakdownPanel } from './ReportBreakdownPanel.tsx'
 import { ReportBuilderPanel } from './ReportBuilderPanel.tsx'
 import { ReportCharts } from './ReportCharts.tsx'
 import { ReportControlBar } from './ReportControlBar.tsx'
+import { ReportDailyRevenueChart } from './ReportDailyRevenueChart.tsx'
 import { ReportFilterEditor } from './ReportFilterEditor.tsx'
 import { ReportKpiStrip } from './ReportKpiStrip.tsx'
+import { ReportPieChart } from './ReportPieChart.tsx'
 import { ReportPresetBar } from './ReportPresetBar.tsx'
 import { ReportResultTable } from './ReportResultTable.tsx'
 import { ReportSkeletons } from './ReportSkeletons.tsx'
@@ -369,8 +371,12 @@ export function ReportsAdminPage() {
               {/* 3. KPI nổi bật */}
               <ReportKpiStrip data={responseData} />
 
-              {/* 4. Biểu đồ xu hướng & Phân tích theo nhóm */}
+              {/* 4. Biểu đồ xu hướng, doanh thu theo ngày, cơ cấu tròn & Phân tích theo nhóm */}
               <ReportCharts data={responseData} />
+
+              <ReportDailyRevenueChart dataset={appliedDataset} applied={applied} />
+
+              <ReportPieChart dataset={appliedDataset} applied={applied} />
 
               <ReportBreakdownPanel dataset={appliedDataset} applied={applied} />
 

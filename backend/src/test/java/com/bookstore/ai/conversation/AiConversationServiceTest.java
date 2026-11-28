@@ -1,5 +1,6 @@
 package com.bookstore.ai.conversation;
 
+import com.bookstore.ai.advisor.AiAdvisorResponse;
 import com.bookstore.audit.AuditService;
 import com.bookstore.common.exception.BadRequestException;
 import com.bookstore.common.exception.NotFoundException;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -205,5 +207,47 @@ class AiConversationServiceTest {
 
         assertThatThrownBy(() -> conversationService.setFeedback(userId, messageId, "LIKE"))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("recordAdvisorTurn lưu nội dung tệp đính kèm vào meta tin nhắn USER")
+    void recordAdvisorTurn_attachmentSavedInUserMeta() {
+        UUID userId = UUID.randomUUID();
+        UUID convId = UUID.randomUUID();
+        AiConversation conversation = new AiConversation();
+        conversation.setId(convId);
+        when(conversationRepository.save(any(AiConversation.class))).thenReturn(conversation);
+        AiAdvisorResponse response = new AiAdvisorResponse(
+                "CHAT_OTHER", null, List.of(), "Trả lời từ tệp", false, null, null);
+
+        conversationService.recordAdvisorTurn(userId, null, "Có gì trong file?", response, "NOVERA_TEST_TOKEN_42");
+
+        ArgumentCaptor<AiMessage> captor = ArgumentCaptor.forClass(AiMessage.class);
+        verify(messageRepository, times(2)).save(captor.capture());
+        AiMessage userMessage = captor.getAllValues().get(0);
+        assertThat(userMessage.getRole()).isEqualTo(AiMessageRole.USER);
+        assertThat(userMessage.getMeta()).contains("NOVERA_TEST_TOKEN_42");
+    }
+
+    @Test
+    @DisplayName("recentTurns đưa nội dung tệp đính kèm vào ngữ cảnh các lượt sau")
+    void recentTurns_includesAttachmentText() {
+        UUID userId = UUID.randomUUID();
+        UUID convId = UUID.randomUUID();
+        AiConversation conversation = new AiConversation();
+        conversation.setId(convId);
+        conversation.setUserId(userId);
+        AiMessage userMessage = new AiMessage();
+        userMessage.setConversationId(convId);
+        userMessage.setRole(AiMessageRole.USER);
+        userMessage.setContent("Có gì trong file?");
+        userMessage.setMeta("{\"attachmentText\":\"NOVERA_TEST_TOKEN_42\"}");
+        when(conversationRepository.findByIdAndUserId(convId, userId)).thenReturn(Optional.of(conversation));
+        when(messageRepository.findByConversationIdOrderByCreatedAtAsc(convId)).thenReturn(List.of(userMessage));
+
+        List<String> history = conversationService.recentTurns(userId, convId, 4);
+
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0)).contains("NOVERA_TEST_TOKEN_42");
     }
 }

@@ -179,6 +179,7 @@ public final class ApiOperations {
         op("PUT", "/api/admin/books/{id}", "Sửa sách");
         op("PATCH", "/api/admin/books/{id}", "Sửa sách");
         op("DELETE", "/api/admin/books/{id}", "Xoá sách");
+        op("POST", "/api/admin/media/upload", "Tải ảnh bìa lên Cloudinary");
 
         // ---- Quản trị: người dùng ----
         op("GET", "/api/users", "Tra cứu tài khoản");

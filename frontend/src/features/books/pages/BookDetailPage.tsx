@@ -19,6 +19,7 @@ import {
 import { booksApi } from '@/api/books.ts'
 import { cartApi } from '@/api/cart.ts'
 import { saveRecentlyViewed } from '@/lib/recently-viewed.ts'
+import { optimizeCloudinaryUrl } from '@/lib/cloudinary.ts'
 import { errorMessage } from '@/api/client.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
 import { formatCurrency, formatNumber, formatSoldCount, getBookSoldCount } from '@/lib/format.ts'
@@ -204,6 +205,7 @@ export function BookDetailPage() {
             <ImageWithFallback
               src={detail.imageUrl}
               alt={detail.title}
+              width={800}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               fallback={
                 <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-muted-foreground/60">
@@ -308,7 +310,7 @@ export function BookDetailPage() {
               >
                 {detail.imageUrl && (
                   <img
-                    src={detail.imageUrl}
+                    src={optimizeCloudinaryUrl(detail.imageUrl, 1200) ?? undefined}
                     alt={detail.title}
                     className={`max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl transition-transform duration-250 select-none ${
                       lightboxZoom > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'

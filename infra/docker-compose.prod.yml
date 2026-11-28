@@ -100,6 +100,12 @@ services:
       AI_EMBEDDING_DIMENSION: ${AI_EMBEDDING_DIMENSION:-1536}
       # ---- Lưu PDF khi upload qua API ----
       DOCUMENT_STORAGE_ROOT: /app/data/documents
+      # ---- Cloudinary (ảnh bìa sách) ----
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      CLOUDINARY_UPLOAD_FOLDER: ${CLOUDINARY_UPLOAD_FOLDER:-novera/prod/books}
+      CLOUDINARY_CLEANUP_ENABLED: ${CLOUDINARY_CLEANUP_ENABLED:-true}
     volumes:
       - backend_data:/app/data
     networks:

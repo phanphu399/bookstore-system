@@ -168,6 +168,7 @@ public class SecurityConfig {
                         // Template email: phải khai TRƯỚC /api/admin/** vì Spring dùng
                         // matcher khớp ĐẦU TIÊN — đặt sau sẽ bị matcher kia nuốt mất.
                         .requestMatchers("/api/admin/email-templates/**").hasAuthority("notification:manage")
+                        .requestMatchers("/api/admin/media/**").hasAuthority("book:write")
                         // Dashboard quản trị
                         .requestMatchers("/api/admin/**").hasAuthority("dashboard:view")
                         // Sách: ghi cần book:write (nhưng tạo review cho sách chỉ cần đăng nhập)

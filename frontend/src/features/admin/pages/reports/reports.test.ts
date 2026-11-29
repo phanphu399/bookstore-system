@@ -15,6 +15,16 @@ import {
   isRequestEqual,
   sanitizeRequestForDataset,
 } from './report-metrics.ts'
+import {
+  buildDailyRevenuePoints,
+  peakDailyRevenue,
+} from './report-daily.ts'
+import { formatCompactReportValue } from './report-format.ts'
+import {
+  buildPieSlices,
+  PIE_OTHER_LABEL,
+  pieSharePercent,
+} from './report-pie.ts'
 
 describe('report-dates', () => {
   it('computes inclusive days and previous period accurately', () => {
@@ -176,5 +186,89 @@ describe('report-metrics & draft/applied helpers', () => {
     const b: ReportQueryRequest = { ...a }
     assert.equal(isRequestEqual(a, b), true)
     assert.equal(isRequestEqual(a, { ...a, compare: false }), false)
+  })
+})
+
+describe('report-pie — dữ liệu biểu đồ tròn', () => {
+  it('gộp các nhóm bị cắt thành "Khác" bằng hiệu số với tổng toàn kỳ', () => {
+    const slices = buildPieSlices({
+      rows: [
+        { status: 'DELIVERED', orders: 60 },
+        { status: 'CONFIRMED', orders: 30 },
+        { status: null, orders: 10 },
+      ],
+      dimension: 'status',
+      metric: 'orders',
+      total: 120,
+      truncated: true,
+    })
+
+    assert.deepEqual(slices, [
+      { name: 'DELIVERED', value: 60 },
+      { name: 'CONFIRMED', value: 30 },
+      { name: '(Chưa xác định)', value: 10 },
+      { name: PIE_OTHER_LABEL, value: 20 },
+    ])
+  })
+
+  it('không bịa nhóm "Khác" khi tổng không khớp hoặc dữ liệu không bị cắt', () => {
+    const rows = [{ category: 'Văn học', revenue: 100 }]
+    assert.equal(
+      buildPieSlices({ rows, dimension: 'category', metric: 'revenue', total: 100, truncated: false }).length,
+      1,
+    )
+    assert.equal(
+      buildPieSlices({ rows, dimension: 'category', metric: 'revenue', total: 50, truncated: true }).length,
+      1,
+    )
+  })
+
+  it('bỏ qua giá trị không dương và không chia tỷ lệ khi tổng bằng 0', () => {
+    const slices = buildPieSlices({
+      rows: [
+        { status: 'A', orders: 0 },
+        { status: 'B', orders: -5 },
+        { status: 'C', orders: 4 },
+      ],
+      dimension: 'status',
+      metric: 'orders',
+      total: 10,
+      truncated: false,
+    })
+
+    assert.deepEqual(slices, [{ name: 'C', value: 4 }])
+    assert.equal(pieSharePercent(4, 10), 40)
+    assert.equal(pieSharePercent(4, 0), null)
+  })
+})
+
+describe('report-daily — doanh thu theo ngày', () => {
+  it('lấp ngày trống bằng 0 và bỏ bucket không hợp lệ', () => {
+    const points = buildDailyRevenuePoints(
+      [
+        { bucket: '2026-11-01', netRevenue: 100 },
+        { bucket: 'không-phải-ngày', netRevenue: 999 },
+        { bucket: '2026-11-03', netRevenue: null },
+      ],
+      'netRevenue',
+    )
+
+    assert.deepEqual(points, [
+      { bucket: '2026-11-01', value: 100 },
+      { bucket: '2026-11-02', value: 0 },
+      { bucket: '2026-11-03', value: 0 },
+    ])
+    assert.deepEqual(peakDailyRevenue(points), { bucket: '2026-11-01', value: 100 })
+  })
+
+  it('trả về rỗng khi không có bucket ngày nào', () => {
+    assert.deepEqual(buildDailyRevenuePoints([{ bucket: 'NONE', orders: 3 }], 'orders'), [])
+    assert.deepEqual(buildDailyRevenuePoints([], 'orders'), [])
+  })
+
+  it('rút gọn số trên trục biểu đồ', () => {
+    assert.equal(formatCompactReportValue(1_500, 'currency'), '1,5k')
+    assert.match(formatCompactReportValue(2_500_000, 'currency'), /2,5\s?tr/)
+    assert.equal(formatCompactReportValue(40, 'percent'), '40%')
   })
 })

@@ -10,15 +10,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type {
-  ReportColumn,
-  ReportGranularity,
-  ReportMetricFormat,
-  ReportResponse,
-} from '@/types/report.ts'
+import type { ReportColumn, ReportGranularity, ReportResponse } from '@/types/report.ts'
 import { GRANULARITY_LABELS } from '@/types/report.ts'
 import { formatBucketLabel, formatDateVi, isValidIsoDate } from './report-dates.ts'
-import { formatReportValue } from './report-format.ts'
+import { formatCompactReportValue, formatReportValue } from './report-format.ts'
 
 type SeriesRow = Record<string, unknown> & { bucket?: string }
 
@@ -40,22 +35,6 @@ const PALETTE = [
   '#db2777', // rose
   '#0891b2', // cyan
 ]
-
-function axisFormatter(value: number, format?: ReportMetricFormat | null): string {
-  if (format === 'percent') {
-    return `${value.toLocaleString('vi-VN')}%`
-  }
-  if (Math.abs(value) >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ`
-  }
-  if (Math.abs(value) >= 1_000_000) {
-    return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`
-  }
-  if (Math.abs(value) >= 1_000) {
-    return `${(value / 1_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k`
-  }
-  return value.toLocaleString('vi-VN')
-}
 
 function toNumericOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
@@ -240,7 +219,9 @@ export function ReportCharts({ data }: ReportChartsProps) {
                       tick={{ fontSize: 11, fill: 'currentColor' }}
                       className="text-muted-foreground"
                       width={60}
-                      tickFormatter={(val: number) => axisFormatter(val, primaryFormat)}
+                      tickFormatter={(val: number) =>
+                        formatCompactReportValue(val, primaryFormat)
+                      }
                     />
                     <Tooltip
                       content={({ active, payload, label }) => (

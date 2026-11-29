@@ -27,6 +27,27 @@ export function formatReportValue(value: unknown, format?: ReportMetricFormat | 
   }
 }
 
+/** Rút gọn số trên trục biểu đồ: 1,2k / 3,4tr / 1,2 tỷ, không nhét cả "₫" vào tick. */
+export function formatCompactReportValue(value: number, format?: ReportMetricFormat | null): string {
+  if (format === 'percent') {
+    return `${value.toLocaleString('vi-VN')}%`
+  }
+  if (!Number.isFinite(value)) {
+    return '—'
+  }
+  const absolute = Math.abs(value)
+  if (absolute >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ`
+  }
+  if (absolute >= 1_000_000) {
+    return `${(value / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`
+  }
+  if (absolute >= 1_000) {
+    return `${(value / 1_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k`
+  }
+  return value.toLocaleString('vi-VN')
+}
+
 /** Định dạng giá trị theo cột, dùng cho cả bảng lẫn tooltip biểu đồ. */
 export function formatCell(row: Record<string, unknown>, column: ReportColumn): string {
   return formatReportValue(row[column.key], column.format)

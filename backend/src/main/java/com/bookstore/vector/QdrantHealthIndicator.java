@@ -30,7 +30,8 @@ public class QdrantHealthIndicator implements HealthIndicator {
     public Health health() {
         QdrantClient client = clientProvider.getIfAvailable();
         if (client == null) {
-            return Health.down().withDetail("reason", "qdrant.enabled=false").build();
+            // Khi qdrant.enabled=false (VD: profile test/offline), không trả DOWN để tránh kéo /actuator/health thành 503.
+            return Health.unknown().withDetail("reason", "qdrant.enabled=false").build();
         }
         try {
             var collections = client.listCollectionsAsync().get(5, TimeUnit.SECONDS);

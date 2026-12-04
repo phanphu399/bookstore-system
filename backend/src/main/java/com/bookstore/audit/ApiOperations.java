@@ -274,6 +274,7 @@ public final class ApiOperations {
         // ---- Cấu hình trang (khách) ----
         op("GET", "/api/public/homepage-config", "Xem cấu hình trang chủ");
         op("GET", "/api/public/site-settings", "Xem cấu hình trang web");
+        op("GET", "/api/public/checkout-config", "Xem cấu hình thanh toán công khai");
         op("GET", "/api/site-settings", "Xem cấu hình trang web");
     }
 

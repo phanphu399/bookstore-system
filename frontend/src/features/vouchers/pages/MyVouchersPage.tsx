@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Gift, ShoppingBag, TicketPercent, Truck } from 'lucide-react'
+import { Gift, ShoppingBag, TicketPercent, Truck } from 'lucide-react'
 import { vouchersApi } from '@/api/vouchers.ts'
 import { errorMessage } from '@/api/client.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
@@ -125,15 +125,6 @@ export function MyVouchersPage() {
     () => allClaimable.filter((offer) => !offer.claimed),
     [allClaimable],
   )
-
-  const copyCode = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code)
-      toast.success(`Đã sao chép mã ${code}`, 'Bạn có thể dán mã này ở bước thanh toán.')
-    } catch {
-      toast.error('Không sao chép được mã. Bạn có thể tự nhập tay mã này.')
-    }
-  }
 
   if (wallet.isLoading && claimable.isLoading) {
     return <PageSpinner label="Đang tải ưu đãi và ví mã…" />
@@ -267,7 +258,7 @@ export function MyVouchersPage() {
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {items.map((item) => (
-              <WalletTicket key={item.id} voucher={item} onCopy={copyCode} />
+              <WalletTicket key={item.id} voucher={item} />
             ))}
           </ul>
         )}
@@ -371,10 +362,8 @@ function ClaimableTicket({
 
 function WalletTicket({
   voucher,
-  onCopy,
 }: {
   voucher: UserVoucherResponse
-  onCopy: (code: string) => void
 }) {
   const badge = STATUS_BADGE[voucher.status]
   const usable = voucher.usable
@@ -442,25 +431,15 @@ function WalletTicket({
 
         <div className="flex items-center justify-end gap-2 pt-1">
           {usable ? (
-            <>
+            <Link to="/cart">
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onCopy(voucher.code)}
-                className="gap-1.5 rounded-lg text-xs"
+                className="rounded-lg px-3.5 text-xs font-semibold"
               >
-                <Copy className="h-3.5 w-3.5" />
-                Sao chép
+                Dùng ngay
               </Button>
-              <Link to="/cart">
-                <Button
-                  size="sm"
-                  className="rounded-lg px-3.5 text-xs font-semibold"
-                >
-                  Dùng ngay
-                </Button>
-              </Link>
-            </>
+            </Link>
           ) : (
             <span className="text-xs font-medium text-muted-foreground">
               {voucher.status === 'USED' ? 'Đã áp dụng cho đơn hàng' : 'Mã đã hết hạn sử dụng'}

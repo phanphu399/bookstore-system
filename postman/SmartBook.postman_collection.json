@@ -1,0 +1,6128 @@
+{
+  "info": {
+    "_postman_id": "290fbb40-ba1c-4011-bc51-8f8cd6eb9e79",
+    "name": "Smart Book Commerce AI API",
+    "description": "Web bán sách tích hợp AI tư vấn sách (Modular Monolith). Chi tiết thiết kế trong docs/07-api-design.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Debug Flows",
+      "description": "Các luồng debug chuẩn (Login -> Cart -> Order -> Email Templates). Chạy bước 1 trước để lấy JWT.",
+      "item": [
+        {
+          "name": "1. Login (Auto-save JWT)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập bằng tài khoản của Environment hiện tại và tự động lưu accessToken/refreshToken.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Refresh Token (Auto-save JWT)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Làm mới accessToken khi hết hạn 15 phút.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. My Profile (/api/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "description": "Kiểm tra thông tin tài khoản và quyền đang đăng nhập."
+          },
+          "response": []
+        },
+        {
+          "name": "4. List Books (Auto-save first bookId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lấy danh sách sách và tự động lưu ID sách đầu tiên vào biến {{bookId}}.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (Array.isArray(data.items) && data.items.length > 0 && data.items[0].id) {",
+                  "        pm.environment.set('bookId', data.items[0].id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Add Book to Cart",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items"
+              ]
+            },
+            "description": "Thêm {{bookId}} vào giỏ hàng của khách đang đăng nhập.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"{{bookId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. View Cart",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "description": "Xem giỏ hàng hiện tại."
+          },
+          "response": []
+        },
+        {
+          "name": "7. Checkout Order (Auto-save orderId)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Đặt hàng từ giỏ và tự động lưu {{orderId}}. (Sau commit sẽ xếp lịch gửi email qua AfterCommit + MailDispatcher.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingName\": \"Nguyễn Văn Test\",\n  \"shippingPhone\": \"0901234567\",\n  \"shippingAddress\": \"123 Đường 3/2, Ninh Kiều, Cần Thơ\",\n  \"paymentMethod\": \"COD\",\n  \"note\": \"Debug order\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.id) pm.environment.set('orderId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Admin - List Email Templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates"
+              ]
+            },
+            "description": "Yêu cầu chuyển sang Environment 'Local - Admin' và Login lại."
+          },
+          "response": []
+        },
+        {
+          "name": "9. Admin - Preview Email Template (order-created)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key",
+                "preview"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "order-created",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Render thử HTML + plain-text của template email mà không gửi thật.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. Admin - Send Test Email",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key/send-test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key",
+                "send-test"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "order-created",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gửi email thử (để trống 'to' sẽ gửi tới email admin đang đăng nhập).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "AI Advisor",
+      "item": [
+        {
+          "name": "[POST] /api/ai/search — AI Book Advisor: trích tiêu chí → retrieval → xếp hạng có kiểm chứng",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "search"
+              ]
+            },
+            "description": "AI Book Advisor: trích tiêu chí → retrieval → xếp hạng có kiểm chứng",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"string\",\n  \"conversationId\": \"00000000-0000-0000-0000-000000000000\",\n  \"attachments\": [\n    {\n      \"name\": \"string\",\n      \"mimeType\": \"string\",\n      \"content\": \"string\"\n    }\n  ],\n  \"history\": [\n    {\n      \"role\": \"string\",\n      \"content\": \"string\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/ai/search/stream — AI Book Advisor streaming qua SSE (text/event-stream)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/search/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "search",
+                "stream"
+              ]
+            },
+            "description": "AI Book Advisor streaming qua SSE (text/event-stream)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"string\",\n  \"conversationId\": \"00000000-0000-0000-0000-000000000000\",\n  \"attachments\": [\n    {\n      \"name\": \"string\",\n      \"mimeType\": \"string\",\n      \"content\": \"string\"\n    }\n  ],\n  \"history\": [\n    {\n      \"role\": \"string\",\n      \"content\": \"string\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/ai/rag — PDF RAG: trả lời dựa trên nội dung tài liệu của sách (có trích dẫn)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/rag",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "rag"
+              ]
+            },
+            "description": "PDF RAG: trả lời dựa trên nội dung tài liệu của sách (có trích dẫn)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"string\",\n  \"bookId\": \"00000000-0000-0000-0000-000000000000\",\n  \"documentId\": \"00000000-0000-0000-0000-000000000000\",\n  \"conversationId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/ai/messages/{messageId}/feedback — Ghi nhận feedback (thumbs) cho câu trả lời AI",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/messages/:messageId/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "messages",
+                ":messageId",
+                "feedback"
+              ],
+              "variable": [
+                {
+                  "key": "messageId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ghi nhận feedback (thumbs) cho câu trả lời AI",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/ai/attachments/analyze — Phân tích ảnh/file đính kèm (vision/text) cho AI advisor",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/attachments/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "attachments",
+                "analyze"
+              ]
+            },
+            "description": "Phân tích ảnh/file đính kèm (vision/text) cho AI advisor",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/ai/advisor — Alias của /api/ai/search",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/advisor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "advisor"
+              ]
+            },
+            "description": "Alias của /api/ai/search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"string\",\n  \"conversationId\": \"00000000-0000-0000-0000-000000000000\",\n  \"attachments\": [\n    {\n      \"name\": \"string\",\n      \"mimeType\": \"string\",\n      \"content\": \"string\"\n    }\n  ],\n  \"history\": [\n    {\n      \"role\": \"string\",\n      \"content\": \"string\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/ai/conversations — Danh sách hội thoại của tôi (ADMIN: tất cả + lọc theo kind/q)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "conversations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "kind",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách hội thoại của tôi (ADMIN: tất cả + lọc theo kind/q)"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/ai/conversations — Xoá toàn bộ lịch sử trò chuyện AI của tôi",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "conversations"
+              ]
+            },
+            "description": "Xoá toàn bộ lịch sử trò chuyện AI của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/ai/conversations/{id} — Chi tiết hội thoại + messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/conversations/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "conversations",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết hội thoại + messages"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/ai/conversations/{id} — Xoá một cuộc trò chuyện AI",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ai/conversations/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "conversations",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá một cuộc trò chuyện AI"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "[GET] /api/admin/vouchers/{id} — Xem chi tiết mã giảm giá kèm phạm vi, phân khúc, số liệu (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xem chi tiết mã giảm giá kèm phạm vi, phân khúc, số liệu (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/vouchers/{id} — Cập nhật mã giảm giá (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật mã giảm giá (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\",\n  \"type\": \"string\",\n  \"value\": 10000,\n  \"minOrder\": 10000,\n  \"maxDiscount\": 10000,\n  \"startsAt\": \"2026-01-01T00:00:00Z\",\n  \"expiresAt\": \"2026-01-01T00:00:00Z\",\n  \"usageLimit\": 1,\n  \"active\": true,\n  \"perUserLimit\": 1,\n  \"maxDiscountPerUser\": 10000,\n  \"budgetAmount\": 10000,\n  \"tiers\": [\n    {\n      \"minOrder\": 10000,\n      \"discount\": 10000\n    }\n  ],\n  \"buyXQuantity\": 1,\n  \"firstOrderOnly\": true,\n  \"claimable\": true,\n  \"stackable\": true,\n  \"exclusive\": true,\n  \"priority\": 1,\n  \"scopes\": [\n    {\n      \"type\": \"CATEGORY\",\n      \"targetId\": \"00000000-0000-0000-0000-000000000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/vouchers/{id} — Xoá mã giảm giá chưa dùng (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá mã giảm giá chưa dùng (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/shipping — Đọc cấu hình phí vận chuyển (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/shipping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "shipping"
+              ]
+            },
+            "description": "Đọc cấu hình phí vận chuyển (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/vouchers/shipping — Cập nhật cấu hình phí vận chuyển (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/shipping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "shipping"
+              ]
+            },
+            "description": "Cập nhật cấu hình phí vận chuyển (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true,\n  \"flatFee\": 10000,\n  \"freeShippingThreshold\": 10000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/vouchers/segments/{segmentId} — Sửa phân khúc khách hàng (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments/:segmentId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments",
+                ":segmentId"
+              ],
+              "variable": [
+                {
+                  "key": "segmentId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Sửa phân khúc khách hàng (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"color\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/vouchers/segments/{segmentId} — Xoá phân khúc khách hàng (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments/:segmentId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments",
+                ":segmentId"
+              ],
+              "variable": [
+                {
+                  "key": "segmentId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá phân khúc khách hàng (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers — Tìm kiếm/phân trang mã giảm giá (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "active",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tìm kiếm/phân trang mã giảm giá (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers — Tạo mã giảm giá (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers"
+              ]
+            },
+            "description": "Tạo mã giảm giá (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\",\n  \"type\": \"string\",\n  \"value\": 10000,\n  \"minOrder\": 10000,\n  \"maxDiscount\": 10000,\n  \"startsAt\": \"2026-01-01T00:00:00Z\",\n  \"expiresAt\": \"2026-01-01T00:00:00Z\",\n  \"usageLimit\": 1,\n  \"active\": true,\n  \"perUserLimit\": 1,\n  \"maxDiscountPerUser\": 10000,\n  \"budgetAmount\": 10000,\n  \"tiers\": [\n    {\n      \"minOrder\": 10000,\n      \"discount\": 10000\n    }\n  ],\n  \"buyXQuantity\": 1,\n  \"firstOrderOnly\": true,\n  \"claimable\": true,\n  \"stackable\": true,\n  \"exclusive\": true,\n  \"priority\": 1,\n  \"scopes\": [\n    {\n      \"type\": \"CATEGORY\",\n      \"targetId\": \"00000000-0000-0000-0000-000000000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/{id}/deactivate — Khoá mã giảm giá (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "deactivate"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Khoá mã giảm giá (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/{id}/clone — Nhân bản mã giảm giá để tạo chiến dịch mới (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/clone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "clone"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Nhân bản mã giảm giá để tạo chiến dịch mới (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/{id}/activate — Bật hoạt động mã giảm giá (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "activate"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Bật hoạt động mã giảm giá (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/segments — Danh sách phân khúc khách hàng kèm số thành viên (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments"
+              ]
+            },
+            "description": "Danh sách phân khúc khách hàng kèm số thành viên (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/segments — Tạo phân khúc khách hàng (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments"
+              ]
+            },
+            "description": "Tạo phân khúc khách hàng (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"color\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/segments/{segmentId}/members — Gán khách vào phân khúc (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments/:segmentId/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments",
+                ":segmentId",
+                "members"
+              ],
+              "variable": [
+                {
+                  "key": "segmentId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gán khách vào phân khúc (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"00000000-0000-0000-0000-000000000000\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/vouchers/segments/{segmentId}/members — Gỡ khách khỏi phân khúc (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/segments/:segmentId/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "segments",
+                ":segmentId",
+                "members"
+              ],
+              "variable": [
+                {
+                  "key": "segmentId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gỡ khách khỏi phân khúc (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"00000000-0000-0000-0000-000000000000\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/vouchers/bulk — Bật/tắt/gia hạn hàng loạt (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/bulk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "bulk"
+              ]
+            },
+            "description": "Bật/tắt/gia hạn hàng loạt (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"00000000-0000-0000-0000-000000000000\"\n  ],\n  \"action\": \"string\",\n  \"days\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/reports/query — Chạy báo cáo theo chiều/chỉ số/bộ lọc tuỳ chọn",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/query",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "query"
+              ]
+            },
+            "description": "Chạy báo cáo theo chiều/chỉ số/bộ lọc tuỳ chọn",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dataset\": \"string\",\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-01-01\",\n  \"granularity\": \"string\",\n  \"dimensions\": [\n    \"string\"\n  ],\n  \"metrics\": [\n    \"string\"\n  ],\n  \"filters\": [\n    {\n      \"field\": \"string\",\n      \"operator\": \"string\",\n      \"values\": [\n        {}\n      ]\n    }\n  ],\n  \"filterGroups\": [\n    {\n      \"operator\": \"string\",\n      \"filters\": [\n        {}\n      ],\n      \"empty\": true\n    }\n  ],\n  \"sortMetric\": \"string\",\n  \"sortDesc\": true,\n  \"compare\": true,\n  \"limit\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/reports/export — Xuất báo cáo ra CSV hoặc XLSX",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "export"
+              ]
+            },
+            "description": "Xuất báo cáo ra CSV hoặc XLSX",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"report\": {\n    \"dataset\": \"string\",\n    \"from\": \"2026-01-01\",\n    \"to\": \"2026-01-01\",\n    \"granularity\": \"string\",\n    \"dimensions\": [\n      \"string\"\n    ],\n    \"metrics\": [\n      \"string\"\n    ],\n    \"filters\": [\n      {}\n    ],\n    \"filterGroups\": [\n      {}\n    ],\n    \"sortMetric\": \"string\",\n    \"sortDesc\": true,\n    \"compare\": true,\n    \"limit\": 1\n  },\n  \"format\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/admin/vouchers/{id}/featured — Ghim/bỏ ghim mã giảm giá lên Flash Sale trang chủ (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/featured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "featured"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ghim/bỏ ghim mã giảm giá lên Flash Sale trang chủ (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"featured\": true,\n  \"featuredLabel\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/{id}/usages — Lịch sử sử dụng mã giảm giá (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/usages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "usages"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lịch sử sử dụng mã giảm giá (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/{id}/stats — Thống kê sử dụng mã giảm giá (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "stats"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Thống kê sử dụng mã giảm giá (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/{id}/series — Diễn biến dùng mã theo ngày (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/:id/series",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                ":id",
+                "series"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Diễn biến dùng mã theo ngày (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/vouchers/overview — KPI tổng quan cho trang quản lý voucher",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/vouchers/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "vouchers",
+                "overview"
+              ]
+            },
+            "description": "KPI tổng quan cho trang quản lý voucher"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/reports/catalog — Danh sách bộ dữ liệu, chiều và chỉ số có thể chọn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports/catalog",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                "catalog"
+              ]
+            },
+            "description": "Danh sách bộ dữ liệu, chiều và chỉ số có thể chọn"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/notifications — Đếm thông báo chờ xử lý",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications"
+              ]
+            },
+            "description": "Đếm thông báo chờ xử lý"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/dashboard — Thống kê tổng quan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dashboard"
+              ]
+            },
+            "description": "Thống kê tổng quan"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/books — Danh sách sách quản trị kèm doanh thu/lượt bán thật",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "stock",
+                  "value": "all",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "all",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "syncStatus",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "level",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách sách quản trị kèm doanh thu/lượt bán thật"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/books/{id} — Chi tiết một cuốn sách trong quản trị (kể cả sách đang ẩn)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/books/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "books",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết một cuốn sách trong quản trị (kể cả sách đang ẩn)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/books/{id}/sales — Báo cáo doanh số chi tiết của một cuốn sách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/books/:id/sales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "books",
+                ":id",
+                "sales"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Báo cáo doanh số chi tiết của một cuốn sách"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/books/stock-summary — Tổng kho: số sách hết hàng, sắp hết hết và giá trị tồn kho",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/books/stock-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "books",
+                "stock-summary"
+              ]
+            },
+            "description": "Tổng kho: số sách hết hàng, sắp hết hết và giá trị tồn kho"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin AI",
+      "item": [
+        {
+          "name": "[GET] /api/admin/ai/settings — Danh sách cấu hình AI hiệu lực (kèm nguồn ENV/CUSTOM)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "settings"
+              ]
+            },
+            "description": "Danh sách cấu hình AI hiệu lực (kèm nguồn ENV/CUSTOM)"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/ai/settings — Đổi giá trị một cấu hình AI runtime",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "settings"
+              ]
+            },
+            "description": "Đổi giá trị một cấu hình AI runtime",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"string\",\n  \"value\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/ai/eval/run — Chạy đánh giá RAG trên tài liệu thật (grounded rate + latency)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/eval/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "eval",
+                "run"
+              ]
+            },
+            "description": "Chạy đánh giá RAG trên tài liệu thật (grounded rate + latency)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/ai/vector-stats — Thống kê tài liệu + job vector đồng bộ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/vector-stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "vector-stats"
+              ]
+            },
+            "description": "Thống kê tài liệu + job vector đồng bộ"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/ai/overview — Tổng quan AI: metric, hội thoại, config, tài liệu, vector",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "overview"
+              ]
+            },
+            "description": "Tổng quan AI: metric, hội thoại, config, tài liệu, vector"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/ai/settings/{key} — Xoá cấu hình AI (trở về mặc định env)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ai/settings/:key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ai",
+                "settings",
+                ":key"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá cấu hình AI (trở về mặc định env)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin Banners",
+      "item": [
+        {
+          "name": "[PUT] /api/admin/banners/{id} — Cập nhật banner (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/banners/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "banners",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật banner (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"string\",\n  \"eyebrow\": \"string\",\n  \"description\": \"string\",\n  \"ctaLabel\": \"string\",\n  \"ctaHref\": \"string\",\n  \"position\": \"string\",\n  \"tone\": \"string\",\n  \"layout\": \"string\",\n  \"imageUrl\": \"string\",\n  \"videoUrl\": \"string\",\n  \"isVideoMuted\": true,\n  \"sortOrder\": 1,\n  \"active\": true,\n  \"startsAt\": \"2026-01-01T00:00:00Z\",\n  \"endsAt\": \"2026-01-01T00:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/banners/{id} — Xoá banner (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/banners/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "banners",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá banner (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/banners/reorder — Sắp xếp lại thứ tự banner (admin) — kéo thả ở bảng quản lý.",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/banners/reorder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "banners",
+                "reorder"
+              ]
+            },
+            "description": "Sắp xếp lại thứ tự banner (admin) — kéo thả ở bảng quản lý.",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"00000000-0000-0000-0000-000000000000\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/banners — Danh sách toàn bộ banner (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/banners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "banners"
+              ]
+            },
+            "description": "Danh sách toàn bộ banner (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/banners — Tạo banner (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/banners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "banners"
+              ]
+            },
+            "description": "Tạo banner (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"string\",\n  \"eyebrow\": \"string\",\n  \"description\": \"string\",\n  \"ctaLabel\": \"string\",\n  \"ctaHref\": \"string\",\n  \"position\": \"string\",\n  \"tone\": \"string\",\n  \"layout\": \"string\",\n  \"imageUrl\": \"string\",\n  \"videoUrl\": \"string\",\n  \"isVideoMuted\": true,\n  \"sortOrder\": 1,\n  \"active\": true,\n  \"startsAt\": \"2026-01-01T00:00:00Z\",\n  \"endsAt\": \"2026-01-01T00:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin Media",
+      "item": [
+        {
+          "name": "[POST] /api/admin/media/upload — Tải ảnh lên Cloudinary theo target (books hoặc banners)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "media",
+                "upload"
+              ],
+              "query": [
+                {
+                  "key": "target",
+                  "value": "books",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tải ảnh lên Cloudinary theo target (books hoặc banners)",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Audit Logs",
+      "item": [
+        {
+          "name": "[GET] /api/admin/audit-logs — Tra cứu/phân trang nhật ký hoạt động",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "resource",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tra cứu/phân trang nhật ký hoạt động"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/audit-logs/summary — Tổng quan nhật ký trong khoảng thời gian (mặc định 24h)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/audit-logs/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit-logs",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "since",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tổng quan nhật ký trong khoảng thời gian (mặc định 24h)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/audit-logs/export — Xuất CSV nhật ký hoạt động theo bộ lọc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/audit-logs/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit-logs",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "resource",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "1000",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xuất CSV nhật ký hoạt động theo bộ lọc"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "[GET] /api/auth/verify-email — Trang xác thực email (link trong email, hiển thị kết quả HTML)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-email"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Trang xác thực email (link trong email, hiển thị kết quả HTML)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/verify-email — Xác thực email bằng token dùng một lần (dùng cho giao diện/frontend)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-email"
+              ]
+            },
+            "description": "Xác thực email bằng token dùng một lần (dùng cho giao diện/frontend)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/send-register-otp — Gửi mã OTP xác thực email trước khi đăng ký (không tiết lộ email đã đăng ký)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/send-register-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "send-register-otp"
+              ]
+            },
+            "description": "Gửi mã OTP xác thực email trước khi đăng ký (không tiết lộ email đã đăng ký)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/reset-password — Đặt lại mật khẩu bằng token dùng một lần",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "Đặt lại mật khẩu bằng token dùng một lần",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"string\",\n  \"newPassword\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/resend-verification — Gửi lại email xác thực (không tiết lộ email đã đăng ký)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/resend-verification",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "resend-verification"
+              ]
+            },
+            "description": "Gửi lại email xác thực (không tiết lộ email đã đăng ký)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/register — Đăng ký tài khoản khách hàng (yêu cầu mã OTP xác thực email đã gửi về)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Đăng ký tài khoản khách hàng (yêu cầu mã OTP xác thực email đã gửi về)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"string\",\n  \"password\": \"string\",\n  \"fullName\": \"string\",\n  \"phone\": \"string\",\n  \"otpCode\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/refresh — Cấp cặp token mới từ refresh token (rotation)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Cấp cặp token mới từ refresh token (rotation)",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[POST] /api/auth/logout — Thu hồi refresh token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Thu hồi refresh token",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/auth/login — Đăng nhập bằng email + mật khẩu (403 EMAIL_NOT_VERIFIED nếu chưa xác thực)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập bằng email + mật khẩu (403 EMAIL_NOT_VERIFIED nếu chưa xác thực)",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.accessToken) pm.environment.set('accessToken', data.accessToken);",
+                  "    if (data.refreshToken) pm.environment.set('refreshToken', data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[POST] /api/auth/forgot-password — Yêu cầu khôi phục mật khẩu (gửi link đặt lại, không tiết lộ email đã đăng ký)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "Yêu cầu khôi phục mật khẩu (gửi link đặt lại, không tiết lộ email đã đăng ký)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/auth/google/url — URL đăng nhập Google (enabled + url để frontend điều hướng)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/google/url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "google",
+                "url"
+              ]
+            },
+            "description": "URL đăng nhập Google (enabled + url để frontend điều hướng)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Authors",
+      "item": [
+        {
+          "name": "[GET] /api/authors/{id} — Chi tiết tác giả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết tác giả"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/authors/{id} — Cập nhật tác giả (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật tác giả (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"bio\": \"string\",\n  \"country\": \"string\",\n  \"birthYear\": 1,\n  \"deathYear\": 1,\n  \"photoUrl\": \"string\",\n  \"website\": \"string\",\n  \"yearRangeValid\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/authors/{id} — Xoá tác giả (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá tác giả (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/authors — Tìm kiếm/phân trang tác giả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tìm kiếm/phân trang tác giả"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/authors — Tạo tác giả (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors"
+              ]
+            },
+            "description": "Tạo tác giả (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"bio\": \"string\",\n  \"country\": \"string\",\n  \"birthYear\": 1,\n  \"deathYear\": 1,\n  \"photoUrl\": \"string\",\n  \"website\": \"string\",\n  \"yearRangeValid\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Banners",
+      "item": [
+        {
+          "name": "[POST] /api/banners/{id}/view — Ghi nhận lượt xem banner (public, V78)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/banners/:id/view",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "banners",
+                ":id",
+                "view"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ghi nhận lượt xem banner (public, V78)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/banners/{id}/click — Ghi nhận lượt bấm banner (public, V78)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/banners/:id/click",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "banners",
+                ":id",
+                "click"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ghi nhận lượt bấm banner (public, V78)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/banners — Danh sách banner đang hiển thị (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/banners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "banners"
+              ],
+              "query": [
+                {
+                  "key": "position",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách banner đang hiển thị (public)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Book Semantic Search",
+      "item": [
+        {
+          "name": "[POST] /api/books/search/semantic — Tìm sách theo ngữ nghĩa; fallback FTS nếu vector không sẵn sàng",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/search/semantic",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "search",
+                "semantic"
+              ]
+            },
+            "description": "Tìm sách theo ngữ nghĩa; fallback FTS nếu vector không sẵn sàng",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"string\",\n  \"topK\": 1,\n  \"filters\": {\n    \"categoryId\": \"00000000-0000-0000-0000-000000000000\",\n    \"level\": \"BEGINNER\",\n    \"minPrice\": 10000,\n    \"maxPrice\": 10000,\n    \"minRating\": 10000,\n    \"available\": true\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "[PUT] /api/books/{id} — Cập nhật sách (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật sách (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"string\",\n  \"isbn\": \"string\",\n  \"description\": \"string\",\n  \"imageUrl\": \"string\",\n  \"imagePublicId\": \"string\",\n  \"price\": 10000,\n  \"quantity\": 1,\n  \"publicationYear\": 1,\n  \"authorId\": \"00000000-0000-0000-0000-000000000000\",\n  \"publisherId\": \"00000000-0000-0000-0000-000000000000\",\n  \"categoryId\": \"00000000-0000-0000-0000-000000000000\",\n  \"level\": \"BEGINNER\",\n  \"ageRange\": \"string\",\n  \"topics\": [\n    \"string\"\n  ],\n  \"purposes\": [\n    \"string\"\n  ],\n  \"targetReaders\": [\n    \"string\"\n  ],\n  \"tags\": [\n    \"string\"\n  ],\n  \"active\": true,\n  \"slug\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/books/{id} — Xoá sách (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá sách (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books — Browse sách: FTS, filter, sort, phân trang",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "authorId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "publisherId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "level",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "topics",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "tags",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "minPrice",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "minRating",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "available",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Browse sách: FTS, filter, sort, phân trang"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/books — Tạo sách (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books"
+              ]
+            },
+            "description": "Tạo sách (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"string\",\n  \"isbn\": \"string\",\n  \"description\": \"string\",\n  \"imageUrl\": \"string\",\n  \"imagePublicId\": \"string\",\n  \"price\": 10000,\n  \"quantity\": 1,\n  \"publicationYear\": 1,\n  \"authorId\": \"00000000-0000-0000-0000-000000000000\",\n  \"publisherId\": \"00000000-0000-0000-0000-000000000000\",\n  \"categoryId\": \"00000000-0000-0000-0000-000000000000\",\n  \"level\": \"BEGINNER\",\n  \"ageRange\": \"string\",\n  \"topics\": [\n    \"string\"\n  ],\n  \"purposes\": [\n    \"string\"\n  ],\n  \"targetReaders\": [\n    \"string\"\n  ],\n  \"tags\": [\n    \"string\"\n  ],\n  \"active\": true,\n  \"slug\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/books/reindex-fast — Re-index vector theo lô (admin) — chỉ sách chưa index, force=true để chạy lại toàn bộ",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/reindex-fast",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "reindex-fast"
+              ],
+              "query": [
+                {
+                  "key": "force",
+                  "value": "False",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Re-index vector theo lô (admin) — chỉ sách chưa index, force=true để chạy lại toàn bộ"
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/books/{id}/reindex — Ép re-index vector thủ công (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:id/reindex",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":id",
+                "reindex"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Ép re-index vector thủ công (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/{id}/related — Sách liên quan (cùng category/topics, không AI)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:id/related",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":id",
+                "related"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Sách liên quan (cùng category/topics, không AI)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/{idOrSlug} — Chi tiết sách (id hoặc slug)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:idOrSlug",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":idOrSlug"
+              ],
+              "variable": [
+                {
+                  "key": "idOrSlug",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết sách (id hoặc slug)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/suggest — Gợi ý tìm kiếm theo từ khoá (search-as-you-type, public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/suggest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "suggest"
+              ],
+              "query": [
+                {
+                  "key": "term",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "8",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gợi ý tìm kiếm theo từ khoá (search-as-you-type, public)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/reindex-status — Kiểm tra tiến độ re-index toàn bộ sách (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/reindex-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "reindex-status"
+              ]
+            },
+            "description": "Kiểm tra tiến độ re-index toàn bộ sách (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/reindex-pending — Số sách mới chưa có vector để re-index (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/reindex-pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "reindex-pending"
+              ]
+            },
+            "description": "Số sách mới chưa có vector để re-index (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/recommendations — Đề xuất sách cá nhân hóa AI theo hồ sơ người dùng (hoặc top đánh giá cho khách)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/recommendations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "recommendations"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "8",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Đề xuất sách cá nhân hóa AI theo hồ sơ người dùng (hoặc top đánh giá cho khách)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "item": [
+        {
+          "name": "[POST] /api/cart/items — Thêm sản phẩm vào giỏ",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items"
+              ]
+            },
+            "description": "Thêm sản phẩm vào giỏ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"00000000-0000-0000-0000-000000000000\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/cart/items/{itemId} — Xoá sản phẩm khỏi giỏ",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/:itemId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                ":itemId"
+              ],
+              "variable": [
+                {
+                  "key": "itemId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá sản phẩm khỏi giỏ"
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/cart/items/{itemId} — Cập nhật số lượng sản phẩm trong giỏ",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/:itemId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                ":itemId"
+              ],
+              "variable": [
+                {
+                  "key": "itemId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật số lượng sản phẩm trong giỏ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/cart — Xem giỏ hàng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "description": "Xem giỏ hàng"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "[PUT] /api/categories/{id} — Cập nhật danh mục (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật danh mục (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"parentId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/categories/{id} — Xoá danh mục (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá danh mục (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/categories — Danh sách danh mục",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ]
+            },
+            "description": "Danh sách danh mục"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/categories — Tạo danh mục (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ]
+            },
+            "description": "Tạo danh mục (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"description\": \"string\",\n  \"parentId\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "[GET] /api/documents — Danh sách tài liệu (phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách tài liệu (phân trang)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/documents — Upload PDF cho một sách (bắt đầu index nền)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Upload PDF cho một sách (bắt đầu index nền)",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/documents/{id}/retry — Thử xử lý lại tài liệu (sau FAILED)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id",
+                "retry"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Thử xử lý lại tài liệu (sau FAILED)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/documents/{id}/reindex — Xếp hàng index lại tài liệu",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id/reindex",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id",
+                "reindex"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xếp hàng index lại tài liệu"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/documents/{id}/index — Alias của /reindex",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id/index",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id",
+                "index"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Alias của /reindex"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/documents/system — Danh sách tài liệu hệ thống (phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/system",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "system"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách tài liệu hệ thống (phân trang)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/documents/system — Upload tài liệu hệ thống/chính sách PDF/Word/TXT (không gắn sách)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/system",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "system"
+              ]
+            },
+            "description": "Upload tài liệu hệ thống/chính sách PDF/Word/TXT (không gắn sách)",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/documents/{id} — Chi tiết tài liệu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết tài liệu"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/documents/{id} — Xoá tài liệu (kèm chunk + vector phía nền)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá tài liệu (kèm chunk + vector phía nền)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/documents/{id}/chunks — Danh sách chunk đã trích xuất của tài liệu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/:id/chunks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                ":id",
+                "chunks"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách chunk đã trích xuất của tài liệu"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Email templates",
+      "item": [
+        {
+          "name": "[GET] /api/admin/email-templates/{key} — Chi tiết câu chữ của một loại email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết câu chữ của một loại email"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/admin/email-templates/{key} — Lưu câu chữ admin sửa (ghi đè bản mặc định trong code)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lưu câu chữ admin sửa (ghi đè bản mặc định trong code)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"string\",\n  \"blocks\": {\n    \"key\": \"string\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/admin/email-templates/{key} — Khôi phục câu chữ về bản mặc định trong code",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Khôi phục câu chữ về bản mặc định trong code"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/email-templates/{key}/send-test — Gửi thử email tới email của quản trị viên đang đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key/send-test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key",
+                "send-test"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gửi thử email tới email của quản trị viên đang đăng nhập",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"string\",\n  \"blocks\": {\n    \"key\": \"string\"\n  },\n  \"to\": \"string\",\n  \"variables\": {\n    \"key\": \"string\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/admin/email-templates/{key}/preview — Xem thử email với câu chữ và dữ liệu tuỳ chỉnh (không gửi email)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates/:key/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates",
+                ":key",
+                "preview"
+              ],
+              "variable": [
+                {
+                  "key": "key",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xem thử email với câu chữ và dữ liệu tuỳ chỉnh (không gửi email)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"string\",\n  \"blocks\": {\n    \"key\": \"string\"\n  },\n  \"variables\": {\n    \"key\": \"string\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/admin/email-templates — Danh sách câu chữ các đoạn văn trong từng loại email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/email-templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "email-templates"
+              ]
+            },
+            "description": "Danh sách câu chữ các đoạn văn trong từng loại email"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "item": [
+        {
+          "name": "[GET] /api/me — Xem hồ sơ của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "description": "Xem hồ sơ của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/me — Cập nhật hồ sơ của tôi",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "description": "Cập nhật hồ sơ của tôi",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"string\",\n  \"phone\": \"string\",\n  \"avatarUrl\": \"string\",\n  \"preferredCategories\": [\n    \"string\"\n  ],\n  \"interestedSkills\": [\n    \"string\"\n  ],\n  \"readingLevel\": \"string\",\n  \"bio\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/me/password — Đổi mật khẩu của tôi",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "password"
+              ]
+            },
+            "description": "Đổi mật khẩu của tôi",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"string\",\n  \"newPassword\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/me/notifications/{notificationId}/read — Đánh dấu một thông báo đã đọc",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/:notificationId/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                ":notificationId",
+                "read"
+              ],
+              "variable": [
+                {
+                  "key": "notificationId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Đánh dấu một thông báo đã đọc"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/me/notifications/read-all — Đánh dấu tất cả đã đọc",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Đánh dấu tất cả đã đọc"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/me/heartbeat — Heartbeat — đánh dấu đang online",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/heartbeat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "heartbeat"
+              ]
+            },
+            "description": "Heartbeat — đánh dấu đang online"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/me/favorites/{bookId} — Thêm sách vào danh sách yêu thích",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/favorites/:bookId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "favorites",
+                ":bookId"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Thêm sách vào danh sách yêu thích"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/me/favorites/{bookId} — Xoá sách khỏi danh sách yêu thích",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/favorites/:bookId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "favorites",
+                ":bookId"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá sách khỏi danh sách yêu thích"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/notifications — Danh sách thông báo của tôi + số chưa đọc",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications"
+              ]
+            },
+            "description": "Danh sách thông báo của tôi + số chưa đọc"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/notifications/unread-count — Số thông báo chưa đọc (badge chuông)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "unread-count"
+              ]
+            },
+            "description": "Số thông báo chưa đọc (badge chuông)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/favorites — Danh sách sách yêu thích của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/favorites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "favorites"
+              ]
+            },
+            "description": "Danh sách sách yêu thích của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/favorites/status — Trạng thái yêu thích của một sách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/favorites/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "favorites",
+                "status"
+              ],
+              "query": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Trạng thái yêu thích của một sách"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/favorites/count — Số lượng sách yêu thích đang bán của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/favorites/count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "favorites",
+                "count"
+              ]
+            },
+            "description": "Số lượng sách yêu thích đang bán của tôi"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "[GET] /api/orders — Danh sách đơn hàng (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách đơn hàng (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders — Đặt hàng toàn bộ giỏ",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Đặt hàng toàn bộ giỏ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingName\": \"string\",\n  \"shippingPhone\": \"string\",\n  \"shippingAddress\": \"string\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"note\": \"string\",\n  \"voucherCode\": \"string\",\n  \"idempotencyKey\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.id) pm.environment.set('orderId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "[GET] /api/orders/{orderId}/internal-notes — Danh sách ghi chú nội bộ của đơn (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId/internal-notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId",
+                "internal-notes"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách ghi chú nội bộ của đơn (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders/{orderId}/internal-notes — Thêm ghi chú nội bộ cho đơn (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId/internal-notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId",
+                "internal-notes"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Thêm ghi chú nội bộ cho đơn (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders/{orderId}/cancel — Huỷ đơn hàng của tôi (PENDING/CONFIRMED)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Huỷ đơn hàng của tôi (PENDING/CONFIRMED)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders/guest — Đặt hàng không cần tài khoản (khách vãng lai)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/guest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "guest"
+              ]
+            },
+            "description": "Đặt hàng không cần tài khoản (khách vãng lai)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shippingName\": \"string\",\n  \"shippingPhone\": \"string\",\n  \"shippingAddress\": \"string\",\n  \"email\": \"string\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"note\": \"string\",\n  \"voucherCode\": \"string\",\n  \"items\": [\n    {\n      \"bookId\": \"00000000-0000-0000-0000-000000000000\",\n      \"quantity\": 1\n    }\n  ],\n  \"idempotencyKey\": \"string\",\n  \"website\": \"string\",\n  \"formOpenedAt\": 1,\n  \"turnstileToken\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders/buy-now — Mua ngay 1 sách",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/buy-now",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "buy-now"
+              ]
+            },
+            "description": "Mua ngay 1 sách",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"00000000-0000-0000-0000-000000000000\",\n  \"quantity\": 1,\n  \"shippingName\": \"string\",\n  \"shippingPhone\": \"string\",\n  \"shippingAddress\": \"string\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"note\": \"string\",\n  \"voucherCode\": \"string\",\n  \"idempotencyKey\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/orders/batch/status — Xác nhận/huỷ nhiều đơn cùng lúc (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/batch/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "batch",
+                "status"
+              ]
+            },
+            "description": "Xác nhận/huỷ nhiều đơn cùng lúc (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [\n    \"00000000-0000-0000-0000-000000000000\"\n  ],\n  \"status\": \"PENDING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/orders/{orderId}/status — Xác nhận hoặc huỷ đơn hàng (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xác nhận hoặc huỷ đơn hàng (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PENDING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/shipping/settings — Xem cấu hình vận chuyển (public, dùng cho màn checkout)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/shipping/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "shipping",
+                "settings"
+              ]
+            },
+            "description": "Xem cấu hình vận chuyển (public, dùng cho màn checkout)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/public/checkout-config — Cấu hình checkout công khai (Turnstile bật/tắt)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/checkout-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "checkout-config"
+              ]
+            },
+            "description": "Cấu hình checkout công khai (Turnstile bật/tắt)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/orders/{orderId} — Chi tiết đơn hàng (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết đơn hàng (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/orders/track — Tra cứu đơn theo mã đơn (khách vãng lai)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "track"
+              ],
+              "query": [
+                {
+                  "key": "orderNumber",
+                  "value": "",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tra cứu đơn theo mã đơn (khách vãng lai)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/orders/me — Lịch sử đơn hàng của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "me"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lịch sử đơn hàng của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/orders/me/{orderId} — Chi tiết đơn hàng của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/me/:orderId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "me",
+                ":orderId"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết đơn hàng của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/orders/{orderId}/internal-notes/{noteId} — Xoá ghi chú nội bộ (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/:orderId/internal-notes/:noteId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                ":orderId",
+                "internal-notes",
+                ":noteId"
+              ],
+              "variable": [
+                {
+                  "key": "orderId",
+                  "value": "",
+                  "description": ""
+                },
+                {
+                  "key": "noteId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá ghi chú nội bộ (admin)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Publishers",
+      "item": [
+        {
+          "name": "[GET] /api/publishers/{id} — Chi tiết NXB",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Chi tiết NXB"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/publishers/{id} — Cập nhật NXB (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật NXB (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"address\": \"string\",\n  \"website\": \"string\",\n  \"phone\": \"string\",\n  \"email\": \"string\",\n  \"description\": \"string\",\n  \"country\": \"string\",\n  \"logoUrl\": \"string\",\n  \"foundedYear\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/publishers/{id} — Xoá NXB (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá NXB (admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/publishers — Tìm kiếm/phân trang NXB",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tìm kiếm/phân trang NXB"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/publishers — Tạo NXB (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers"
+              ]
+            },
+            "description": "Tạo NXB (admin)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"address\": \"string\",\n  \"website\": \"string\",\n  \"phone\": \"string\",\n  \"email\": \"string\",\n  \"description\": \"string\",\n  \"country\": \"string\",\n  \"logoUrl\": \"string\",\n  \"foundedYear\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reviews",
+      "item": [
+        {
+          "name": "[POST] /api/reviews/{reviewId}/helpful — Bình chọn 'Hữu ích' cho đánh giá (toggle, CUSTOMER)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/:reviewId/helpful",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                ":reviewId",
+                "helpful"
+              ],
+              "variable": [
+                {
+                  "key": "reviewId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Bình chọn 'Hữu ích' cho đánh giá (toggle, CUSTOMER)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/{bookId}/reviews — Xem đánh giá đã duyệt của sách (public, lọc theo số sao)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:bookId/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":bookId",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "rating",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xem đánh giá đã duyệt của sách (public, lọc theo số sao)"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/books/{bookId}/reviews — Viết đánh giá (CUSTOMER, cần có đơn chứa sách không CANCELLED)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:bookId/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":bookId",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Viết đánh giá (CUSTOMER, cần có đơn chứa sách không CANCELLED)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 1,\n  \"title\": \"string\",\n  \"content\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/reviews/latest — Đánh giá được duyệt gần nhất (public, dùng cho testimonials)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/latest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                "latest"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "4",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Đánh giá được duyệt gần nhất (public, dùng cho testimonials)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/{bookId}/reviews/summary — Tổng hợp điểm + histogram 1–5 sao của sách (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:bookId/reviews/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":bookId",
+                "reviews",
+                "summary"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tổng hợp điểm + histogram 1–5 sao của sách (public)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/books/{bookId}/reviews/eligibility — Kiểm tra quyền đánh giá sách của người dùng hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/:bookId/reviews/eligibility",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                ":bookId",
+                "reviews",
+                "eligibility"
+              ],
+              "variable": [
+                {
+                  "key": "bookId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Kiểm tra quyền đánh giá sách của người dùng hiện tại"
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/reviews/{reviewId} — Xoá đánh giá (chủ bài hoặc admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reviews/:reviewId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reviews",
+                ":reviewId"
+              ],
+              "variable": [
+                {
+                  "key": "reviewId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá đánh giá (chủ bài hoặc admin)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "User Addresses",
+      "item": [
+        {
+          "name": "[GET] /api/me/addresses/{id} — Lấy chi tiết một địa chỉ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lấy chi tiết một địa chỉ"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/me/addresses/{id} — Cập nhật địa chỉ nhận hàng",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật địa chỉ nhận hàng",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientName\": \"string\",\n  \"phone\": \"string\",\n  \"province\": \"string\",\n  \"district\": \"string\",\n  \"ward\": \"string\",\n  \"detailAddress\": \"string\",\n  \"fullAddress\": \"string\",\n  \"latitude\": 10000,\n  \"longitude\": 10000,\n  \"isDefault\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/me/addresses/{id} — Xoá một địa chỉ nhận hàng",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá một địa chỉ nhận hàng"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/me/addresses — Lấy danh sách địa chỉ nhận hàng của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses"
+              ]
+            },
+            "description": "Lấy danh sách địa chỉ nhận hàng của tôi"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/me/addresses — Thêm mới một địa chỉ nhận hàng",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses"
+              ]
+            },
+            "description": "Thêm mới một địa chỉ nhận hàng",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientName\": \"string\",\n  \"phone\": \"string\",\n  \"province\": \"string\",\n  \"district\": \"string\",\n  \"ward\": \"string\",\n  \"detailAddress\": \"string\",\n  \"fullAddress\": \"string\",\n  \"latitude\": 10000,\n  \"longitude\": 10000,\n  \"isDefault\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/me/addresses/{id}/default — Đặt làm địa chỉ nhận hàng mặc định",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/addresses/:id/default",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "addresses",
+                ":id",
+                "default"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Đặt làm địa chỉ nhận hàng mặc định"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "[GET] /api/users/{id} — Xem chi tiết người dùng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xem chi tiết người dùng"
+          },
+          "response": []
+        },
+        {
+          "name": "[PUT] /api/users/{id} — Cập nhật thông tin người dùng",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Cập nhật thông tin người dùng",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"string\",\n  \"phone\": \"string\",\n  \"avatarUrl\": \"string\",\n  \"roleCode\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[DELETE] /api/users/{id} — Xoá tài khoản",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Xoá tài khoản"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/users — Tìm kiếm/phân trang người dùng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Tìm kiếm/phân trang người dùng"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/users — Tạo tài khoản người dùng mới",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Tạo tài khoản người dùng mới",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"string\",\n  \"password\": \"string\",\n  \"fullName\": \"string\",\n  \"phone\": \"string\",\n  \"roleCode\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/users/{id}/unlock — Mở khoá tài khoản",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id/unlock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id",
+                "unlock"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Mở khoá tài khoản"
+          },
+          "response": []
+        },
+        {
+          "name": "[PATCH] /api/users/{id}/lock — Khoá tài khoản (lý do tuỳ chọn, gửi email cho người dùng)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id/lock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id",
+                "lock"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Khoá tài khoản (lý do tuỳ chọn, gửi email cho người dùng)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/users/{id}/audit-logs — Nhật ký hoạt động của một người dùng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/:id/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                ":id",
+                "audit-logs"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": ""
+                }
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "resource",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Nhật ký hoạt động của một người dùng"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/users/export — Lấy danh sách người dùng để xuất CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "5000",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lấy danh sách người dùng để xuất CSV"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Vouchers",
+      "item": [
+        {
+          "name": "[POST] /api/vouchers/{voucherId}/claim — Nhận mã giảm giá vào ví",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/:voucherId/claim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                ":voucherId",
+                "claim"
+              ],
+              "variable": [
+                {
+                  "key": "voucherId",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Nhận mã giảm giá vào ví"
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/vouchers/validate — Kiểm tra mã giảm giá (trả discount xem trước, không tiêu thụ)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "validate"
+              ]
+            },
+            "description": "Kiểm tra mã giảm giá (trả discount xem trước, không tiêu thụ)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\",\n  \"orderAmount\": 10000,\n  \"shippingFee\": 10000,\n  \"phone\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/vouchers/wallet — Ví mã giảm giá của khách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/wallet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "wallet"
+              ]
+            },
+            "description": "Ví mã giảm giá của khách"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/vouchers/wallet/count — Số mã đang có trong ví (badge)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/wallet/count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "wallet",
+                "count"
+              ]
+            },
+            "description": "Số mã đang có trong ví (badge)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/vouchers/mine — Mã giảm giá khách hàng đang có, kèm lý do nếu không dùng được",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "orderAmount",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "shippingFee",
+                  "value": "0",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Mã giảm giá khách hàng đang có, kèm lý do nếu không dùng được"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/vouchers/featured — Mã giảm giá nổi bật hiện tại (flash sale trang chủ)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/featured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "featured"
+              ]
+            },
+            "description": "Mã giảm giá nổi bật hiện tại (flash sale trang chủ)"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/vouchers/best — Gợi ý mã giảm giá tốt nhất cho đơn hàng hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/vouchers/best",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "vouchers",
+                "best"
+              ],
+              "query": [
+                {
+                  "key": "orderAmount",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "shippingFee",
+                  "value": "0",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "includeWallet",
+                  "value": "False",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Gợi ý mã giảm giá tốt nhất cho đơn hàng hiện tại"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "catalog-import-controller",
+      "item": [
+        {
+          "name": "[POST] /api/publishers/import — POST /api/publishers/import",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers",
+                "import"
+              ]
+            },
+            "description": "POST /api/publishers/import",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/categories/import — POST /api/categories/import",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "import"
+              ]
+            },
+            "description": "POST /api/categories/import",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/books/import — POST /api/books/import",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "books",
+                "import"
+              ]
+            },
+            "description": "POST /api/books/import",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "[POST] /api/authors/import — POST /api/authors/import",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "authors",
+                "import"
+              ]
+            },
+            "description": "POST /api/authors/import",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "cms-public-controller",
+      "item": [
+        {
+          "name": "[GET] /api/public/site-settings — GET /api/public/site-settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/site-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "site-settings"
+              ]
+            },
+            "description": "GET /api/public/site-settings"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/site-settings — GET /api/site-settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/site-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "site-settings"
+              ]
+            },
+            "description": "GET /api/site-settings"
+          },
+          "response": []
+        },
+        {
+          "name": "[GET] /api/public/homepage-config — GET /api/public/homepage-config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/public/homepage-config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "homepage-config"
+              ]
+            },
+            "description": "GET /api/public/homepage-config"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

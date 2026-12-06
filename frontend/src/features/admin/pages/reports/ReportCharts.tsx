@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Info } from 'lucide-react'
 import {
   CartesianGrid,
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -12,6 +13,8 @@ import {
 } from 'recharts'
 import type { ReportColumn, ReportGranularity, ReportResponse } from '@/types/report.ts'
 import { GRANULARITY_LABELS } from '@/types/report.ts'
+import { CROSSHAIR_LINE_PROPS, resolveActiveIndex } from './report-crosshair.ts'
+import { CrosshairMarker } from './ReportCrosshairMarker.tsx'
 import { formatBucketLabel, formatDateVi, isValidIsoDate } from './report-dates.ts'
 import { formatCompactReportValue, formatReportValue } from './report-format.ts'
 
@@ -148,6 +151,7 @@ function ReportChartTooltip({
  * chênh lệch hàng triệu lần lên cùng một trục Y.
  */
 export function ReportCharts({ data }: ReportChartsProps) {
+  const [hovered, setHovered] = useState<{ groupId: string; index: number } | null>(null)
   const metricColumns = useMemo(
     () => data.columns.filter((column) => column.role === 'metric'),
     [data.columns],
@@ -199,6 +203,9 @@ export function ReportCharts({ data }: ReportChartsProps) {
       <div className={singleChart ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 gap-4 xl:grid-cols-2'}>
         {groups.map((group) => {
           const primaryFormat = group.columns[0]?.format
+          const activeRow =
+            hovered?.groupId === group.id ? chartData[hovered.index] : undefined
+          const activeBucket = activeRow ? String(activeRow.bucket ?? '') : null
           return (
             <figure
               key={group.id}
@@ -206,7 +213,15 @@ export function ReportCharts({ data }: ReportChartsProps) {
             >
               <div className="h-[260px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
+                  <LineChart
+                    data={chartData}
+                    margin={{ top: 8, right: 12, bottom: 0, left: 4 }}
+                    onMouseMove={(state) => {
+                      const idx = resolveActiveIndex(state, chartData.length)
+                      setHovered(idx === null ? null : { groupId: group.id, index: idx })
+                    }}
+                    onMouseLeave={() => setHovered((prev) => (prev?.groupId === group.id ? null : prev))}
+                  >
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                     <XAxis
                       dataKey="bucket"
@@ -224,6 +239,7 @@ export function ReportCharts({ data }: ReportChartsProps) {
                       }
                     />
                     <Tooltip
+                      cursor={false}
                       content={({ active, payload, label }) => (
                         <ReportChartTooltip
                           active={active}
@@ -233,23 +249,50 @@ export function ReportCharts({ data }: ReportChartsProps) {
                         />
                       )}
                     />
+                    {activeBucket && (
+                      <ReferenceLine
+                        x={activeBucket}
+                        stroke="var(--muted-foreground)"
+                        {...CROSSHAIR_LINE_PROPS}
+                      />
+                    )}
+                    {activeRow &&
+                      group.columns.map((column, index) => {
+                        const yValue = activeRow[column.key]
+                        if (typeof yValue !== 'number' || !Number.isFinite(yValue)) {
+                          return null
+                        }
+                        return (
+                          <ReferenceLine
+                            key={`ref-y-${column.key}`}
+                            y={yValue}
+                            stroke={PALETTE[index % PALETTE.length]}
+                            {...CROSSHAIR_LINE_PROPS}
+                          />
+                        )
+                      })}
                     {group.columns.length > 1 && (
                       <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
                     )}
-                    {group.columns.map((column, index) => (
-                      <Line
-                        key={column.key}
-                        type="linear"
-                        dataKey={column.key}
-                        name={column.label}
-                        stroke={PALETTE[index % PALETTE.length]}
-                        strokeWidth={2}
-                        dot={showDots ? { r: 4, strokeWidth: 2 } : false}
-                        activeDot={{ r: 5 }}
-                        connectNulls={false}
-                        isAnimationActive={false}
-                      />
-                    ))}
+                    {group.columns.map((column, index) => {
+                      const color = PALETTE[index % PALETTE.length]
+                      return (
+                        <Line
+                          key={column.key}
+                          type="linear"
+                          dataKey={column.key}
+                          name={column.label}
+                          stroke={color}
+                          strokeWidth={2}
+                          dot={showDots ? { r: 4, strokeWidth: 2 } : false}
+                          activeDot={(props) => (
+                            <CrosshairMarker cx={props.cx} cy={props.cy} color={color} />
+                          )}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                        />
+                      )
+                    })}
                   </LineChart>
                 </ResponsiveContainer>
               </div>

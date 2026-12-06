@@ -221,11 +221,13 @@ public class AiAdvisorService {
 
         String query = request.query().trim();
         int maxRecommendations = runtime.effectiveMaxRecommendations();
+        //Lấy profile của người dùng đã đăng nhập
         UserContext userContext = resolveUserContext(userId);
         String attachmentText = buildAttachmentContext(request.attachments());
+        //Các chính sách
         String policyContext = systemDocContext.advisorContext();
-        // Ngữ cảnh đa lượt: ưu tiên lịch sử server (đã lưu qua conversationId); khách
-        // vãng lai / hội thoại server không truy cập được → dùng history client gửi kèm.
+        // Ngữ cảnh đa lượt: ưu tiên lịch sử server (đã lưu qua conversationId); 
+        // khách vãng lai / hội thoại server không truy cập được → dùng history client gửi kèm.
         List<String> history = resolveHistory(userId, request);
         log.info("Advisor bắt đầu: user={} queryLength={} attachments={} historyTurns={}", userId,
                 query.length(), request.attachments() == null ? 0 : request.attachments().size(),
@@ -233,14 +235,19 @@ public class AiAdvisorService {
 
         boolean usedFallback = false;
 
-        // 1. Đường nhanh tên sách: gõ đúng tên sách → probe PostgreSQL lấy luôn tên đó làm
-        // tiêu chí (không để LLM đoán nhầm level như "java 21" → "Trung cấp"). Không khớp →
+        // 1. Tìm kiếm đúng với tên sách: gõ đúng tên sách → PostgreSQL lấy luôn tên đó làm tiêu chí
         // criteria rỗng, retrieval chạy bằng truy vấn thô.
         ExtractedCriteria titleHint = tryExactTitleCriteria(query);
         BookCriteria preCriteria = titleHint == null ? BookCriteria.empty() : titleHint.criteria();
 
-        // 2. Retrieval hybrid chạy TRƯỚC lượt LLM để gộp trích tiêu chí + xếp hạng vào một
-        // call duy nhất (giảm ~50% độ trễ/token). Qdrant/embedding lỗi vẫn còn PostgreSQL.
+  
+//         Đi gom sách thật trong kho bằng 2 đường song song:
+//       • Lên Qdrant tìm sách có ý nghĩa gần
+//       giống câu hỏi.
+//       • Xuống PostgreSQL tìm sách theo từ
+//       khoá (bỏ mấy từ đệm như "tìm", "sách",
+//       "cho").
+//       -> Gộp 2 bên lại thành 1 rổ sách(candidates, tối đa 40 cuốn).
         emitStage(stage, "retrieval");
         HybridResult hybrid = retrieveHybrid(query, preCriteria, maxRecommendations,
                 runtime.effectiveCandidateTopK());
@@ -261,6 +268,7 @@ public class AiAdvisorService {
 
         // 2b. Người dùng nêu ĐÚNG tên một cuốn sách (vd "Clean Code"): đưa cuốn khớp lên đầu
         // pool + ép vào kết quả cuối để semantic/topics không "dịch" truy vấn làm rớt cuốn đó.
+        //RANKING_CANDIDATE_CAP = 8; lấy ra 8 cuốn đầu tiên
         PinMatch pin = pinExactTitle(candidates, query, preCriteria, maxRecommendations);
         candidates = pin.candidates();
         candidateCount = candidates.size();
@@ -605,7 +613,9 @@ private void emitStage(Consumer<String> stage, String name) {
      * topics/purposes/targetReaders được đưa vào search_tsv (migration V23) nên câu hỏi theo
      * ý định ("cho sinh viên mới", "luyện phỏng vấn") khớp dữ liệu thật.
      */
+
     private HybridResult retrieveHybrid(String rawQuery, BookCriteria criteria, int max, int topK) {
+        // Search trong Qdrant DB
         String semanticQuery = criteria.toSemanticQuery();
         if (semanticQuery.isBlank()) {
             semanticQuery = rawQuery;
@@ -615,6 +625,7 @@ private void emitStage(Consumer<String> stage, String name) {
 
         List<BookListResponse> merged = new ArrayList<>(semantic.results());
 
+        // Search trong PostgreSQL DB: dbKeyword - orKeyword - browseTop
         String keyword = dbKeyword(criteria, rawQuery);
         if (!keyword.isBlank()) {
             addUnique(merged, browseTop(keyword, criteria, "relevance",
@@ -628,7 +639,8 @@ private void emitStage(Consumer<String> stage, String name) {
                 addUnique(merged, browseTop(topic, criteria, "relevance", 3));
             }
         }
-
+        // Gộp kết quả từ Qdrant và PostgreSQL vào danh sách merged, 
+        // loại bỏ các sách trùng id và cắt tối đa 40 cuốn (poolCap).
         int poolCap = Math.max(topK * 4, 40);
         if (merged.size() > poolCap) {
             return new HybridResult(merged.subList(0, poolCap), semanticFallback);
@@ -771,9 +783,7 @@ private void emitStage(Consumer<String> stage, String name) {
 
     /**
      * Đường nhanh trích tiêu chí: người dùng gõ đúng tên cuốn sách ("java 21", "Clean Code")
-     * thì chính tên khớp làm tiêu chí, bỏ hẳn call LLM trích tiêu chí (tiết kiệm ~1 round-trip
-     * LLM và tránh LLM đoán nhầm level khiến đúng sách bị loại). Không khớp → null để pipeline
-     * đi đường LLM như cũ. Probe chỉ đọc DB, không bao giờ làm chết pipeline.
+     * thì chính tên khớp làm tiêu chí, bỏ hẳn call LLM trích tiêu chí 
      */
     private ExtractedCriteria tryExactTitleCriteria(String rawQuery) {
         if (rawQuery == null || rawQuery.isBlank()) {

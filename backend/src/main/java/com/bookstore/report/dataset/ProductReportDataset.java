@@ -85,7 +85,10 @@ public class ProductReportDataset implements ReportDataset {
                         "o.payment_method::text", ReportFieldType.STRING),
                 new ReportDimension("voucherCode", "Mã voucher", "o.voucher_code", ReportFieldType.STRING),
                 new ReportDimension("province", "Tỉnh/Thành của khách", "ua.province", ReportFieldType.STRING),
-                new ReportDimension("customer", "Khách hàng", "u.email", ReportFieldType.STRING));
+                new ReportDimension("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
+                new ReportDimension("audience", "Loại khách",
+                        OrderCustomerExpressions.audienceSql("o"), ReportFieldType.STRING));
     }
 
     @Override
@@ -96,7 +99,8 @@ public class ProductReportDataset implements ReportDataset {
                         "COALESCE(SUM(oi.subtotal), 0)"),
                 ReportMetric.count("orders", "Số đơn có cuốn này", "COUNT(DISTINCT oi.order_id)"),
                 ReportMetric.count("itemLines", "Số dòng sản phẩm", "COUNT(*)"),
-                ReportMetric.count("customers", "Số khách mua", "COUNT(DISTINCT o.user_id)"),
+                ReportMetric.count("customers", "Số khách mua",
+                        "COUNT(DISTINCT " + OrderCustomerExpressions.customerKeySql("o") + ")"),
                 ReportMetric.currency("aov", "Tiền sản phẩm trung bình mỗi đơn",
                         "ROUND(COALESCE(SUM(oi.subtotal) / NULLIF(COUNT(DISTINCT oi.order_id), 0), 0), 2)"),
                 ReportMetric.currency("avgUnitPrice", "Giá bán trung bình mỗi cuốn",
@@ -121,7 +125,8 @@ public class ProductReportDataset implements ReportDataset {
                 ReportFilterField.filterOnly("voucherCode", "Mã voucher", "o.voucher_code", ReportFieldType.STRING),
                 ReportFilterField.filterOnly("province", "Tỉnh/Thành của khách", "ua.province",
                         ReportFieldType.STRING),
-                ReportFilterField.filterOnly("customer", "Khách hàng", "u.email", ReportFieldType.STRING),
+                ReportFilterField.filterOnly("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
                 ReportFilterField.filterOnly("unitPrice", "Đơn giá", "oi.unit_price", ReportFieldType.NUMBER),
                 ReportFilterField.filterOnly("lineSubtotal", "Tiền dòng sản phẩm", "oi.subtotal",
                         ReportFieldType.NUMBER),

@@ -221,6 +221,97 @@ class ReportQueryIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("Đơn khách vãng lai được đếm vào Số khách mua, Khách mới và gán nhãn Khách vãng lai")
+    void guestOrdersAreCountedAsCustomersAndGroupedByAudience() {
+        String token = UUID.randomUUID().toString().substring(0, 8);
+        String guestEmail = "guest-" + token + "@test.dev";
+        String guestPhone = "09" + token.replaceAll("[^0-9]", "1").substring(0, 8);
+        UUID guestWithEmail1 = UUID.randomUUID();
+        UUID guestWithEmail2 = UUID.randomUUID();
+        UUID guestPhoneOnly = UUID.randomUUID();
+
+        try {
+            insertGuestOrder(guestWithEmail1, guestEmail, "0900000001", LocalDate.now());
+            insertGuestOrder(guestWithEmail2, "  " + guestEmail.toUpperCase() + " ", "0900000001", LocalDate.now().minusDays(2));
+            insertGuestOrder(guestPhoneOnly, null, guestPhone, LocalDate.now());
+
+            JsonNode salesReport = reportOk(body(LocalDate.now().minusDays(3).toString(), today(), Map.of(
+                    "dimensions", List.of("audience"),
+                    "metrics", List.of("orders", "customers", "newCustomers"),
+                    "filterGroups", List.of(Map.of(
+                            "operator", "OR",
+                            "filters", List.of(
+                                    filter("customer", "EQ", List.of(guestEmail)),
+                                    filter("customer", "EQ", List.of(guestEmail.toUpperCase())),
+                                    filter("customer", "EQ", List.of(guestPhone))))))));
+
+            assertThat(totalOf(salesReport, "orders")).isEqualByComparingTo("3");
+            assertThat(totalOf(salesReport, "customers"))
+                    .as("2 khách vãng lai khác nhau (gộp 2 đơn cùng email thành 1)")
+                    .isEqualByComparingTo("2");
+            assertThat(totalOf(salesReport, "newCustomers"))
+                    .as("Cả 2 khách vãng lai đều có đơn đầu tiên trong kỳ")
+                    .isEqualByComparingTo("2");
+            assertThat(salesReport.get("rows").size()).isEqualTo(1);
+            assertThat(salesReport.get("rows").get(0).get("audience").asText()).isEqualTo("Khách vãng lai");
+
+            JsonNode productReport = reportOk(Map.of(
+                    "dataset", "products",
+                    "from", LocalDate.now().minusDays(3).toString(),
+                    "to", today(),
+                    "dimensions", List.of("audience"),
+                    "metrics", List.of("orders", "customers"),
+                    "filterGroups", List.of(Map.of(
+                            "operator", "OR",
+                            "filters", List.of(
+                                    filter("customer", "EQ", List.of(guestEmail)),
+                                    filter("customer", "EQ", List.of(guestEmail.toUpperCase())),
+                                    filter("customer", "EQ", List.of(guestPhone)))))));
+
+            assertThat(totalOf(productReport, "orders")).isEqualByComparingTo("3");
+            assertThat(totalOf(productReport, "customers")).isEqualByComparingTo("2");
+            assertThat(productReport.get("rows").get(0).get("audience").asText()).isEqualTo("Khách vãng lai");
+
+            JsonNode customerReport = reportOk(Map.of(
+                    "dataset", "customers",
+                    "from", LocalDate.now().minusDays(3).toString(),
+                    "to", today(),
+                    "dimensions", List.of("audience"),
+                    "metrics", List.of("customers", "buyers", "paidOrders", "lifetimeValue"),
+                    "filterGroups", List.of(Map.of(
+                            "operator", "OR",
+                            "filters", List.of(
+                                    filter("customer", "EQ", List.of(guestEmail)),
+                                    filter("customer", "EQ", List.of(guestEmail.toUpperCase())),
+                                    filter("customer", "EQ", List.of(guestPhone)))))));
+
+            assertThat(totalOf(customerReport, "customers")).isEqualByComparingTo("2");
+            assertThat(totalOf(customerReport, "buyers")).isEqualByComparingTo("2");
+            assertThat(totalOf(customerReport, "paidOrders")).isEqualByComparingTo("3");
+            assertThat(totalOf(customerReport, "lifetimeValue"))
+                    .isEqualByComparingTo(bookPrice.multiply(BigDecimal.valueOf(3)));
+            assertThat(customerReport.get("rows").get(0).get("audience").asText()).isEqualTo("Khách vãng lai");
+        } finally {
+            jdbc.update("DELETE FROM orders WHERE id IN (?, ?, ?)", guestWithEmail1, guestWithEmail2, guestPhoneOnly);
+        }
+    }
+
+    private void insertGuestOrder(UUID orderId, String guestEmail, String shippingPhone, LocalDate createdDate) {
+        jdbc.update("""
+                INSERT INTO orders (id, order_number, user_id, guest_email, status, shipping_name, shipping_phone,
+                                    shipping_address, payment_method, subtotal, shipping_fee, total_amount,
+                                    created_at, updated_at)
+                VALUES (?, ?, NULL, ?, CAST('DELIVERED' AS order_status), 'Khách vãng lai', ?, 'Cần Thơ',
+                        CAST('COD' AS payment_method), ?, 0, ?, ?::date + time '10:00', now())
+                """, orderId, "GL-" + UUID.randomUUID().toString().substring(0, 10),
+                guestEmail, shippingPhone, bookPrice, bookPrice, createdDate);
+        jdbc.update("""
+                INSERT INTO order_items (id, order_id, book_id, book_title, unit_price, quantity, subtotal)
+                VALUES (?, ?, ?, ?, ?, 1, ?)
+                """, UUID.randomUUID(), orderId, bookId, TEST_ITEM_TITLE, bookPrice, bookPrice);
+    }
+
+    @Test
     @DisplayName("Chuỗi thời gian theo ngày và tổng phải khớp nhau")
     void seriesMatchesTotals() {
         insertOrder("DELIVERED", 1, 1, BigDecimal.ZERO);

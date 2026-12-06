@@ -2,14 +2,14 @@
 # Kết nối PostgreSQL + Qdrant chạy trong docker compose (infra/).
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:bookstore}
-    username: ${DB_USERNAME:bookstore}
-    password: ${DB_PASSWORD:bookstore_dev}
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:bookstore}}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:bookstore}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:bookstore_dev}}
     hikari:
       pool-name: bookstore-pool
-      maximum-pool-size: 7
-      minimum-idle: 2
-      connection-timeout: 30000
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 45000
   flyway:
     enabled: true
     locations: classpath:db/migration

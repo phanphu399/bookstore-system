@@ -68,6 +68,6 @@ public record ReportQueryRequest(
     }
 
     public int limitOrDefault() {
-        return limit == null ? 200 : limit;
+        return limit == null ? 2000 : limit;
     }
 }

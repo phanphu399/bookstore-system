@@ -67,7 +67,7 @@ public class DashboardService {
                 ? List.of()
                 : orderRepository.findWithItemsByIdIn(recentIds);
         var recentOrders = recent.stream().map(OrderResponse::from).toList();
-
+      
         // Kỳ hiện tại: [dayStart-29, hôm nay + 1 ngày)  |  Kỳ trước: 30 ngày liền kề trước đó
         LocalDate today = LocalDate.now();
         LocalDate seriesStart = today.minusDays(SERIES_DAYS - 1L);
@@ -75,7 +75,7 @@ public class DashboardService {
         Instant currentFrom = seriesStart.atStartOfDay(ZONE).toInstant();
         Instant currentTo = today.plusDays(1).atStartOfDay(ZONE).toInstant();
         Instant prevFrom = prevStart.atStartOfDay(ZONE).toInstant();
-
+          // OrderStatus.REVENUE_STATUSES = CONFIRMED,SHIPPING, DELIVERED 
         List<BigDecimal> revenueSeries = buildRevenueSeries(seriesStart, today, currentFrom);
         BigDecimal revenueGrowth = growthPercent(
                 orderRepository.revenueBetween(OrderStatus.REVENUE_STATUSES, currentFrom, currentTo),

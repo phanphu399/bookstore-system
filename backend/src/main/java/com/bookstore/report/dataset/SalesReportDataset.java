@@ -31,10 +31,7 @@ public class SalesReportDataset implements ReportDataset {
                 SELECT order_id, SUM(quantity) AS units, COUNT(*) AS item_lines
                 FROM order_items GROUP BY order_id
             ) it ON it.order_id = o.id
-            LEFT JOIN (
-                SELECT user_id, COUNT(*) AS lifetime_orders, MIN(created_at) AS first_order_at
-                FROM orders GROUP BY user_id
-            ) lo ON lo.user_id = o.user_id
+            """ + OrderCustomerExpressions.firstOrderJoinSql("o", true) + """
             LEFT JOIN users u ON u.id = o.user_id
             LEFT JOIN user_addresses ua ON ua.user_id = o.user_id AND ua.is_default
             """;
@@ -88,7 +85,10 @@ public class SalesReportDataset implements ReportDataset {
                         "ua.province", ReportFieldType.STRING),
                 new ReportDimension("district", "Quận/Huyện của khách (địa chỉ mặc định)",
                         "ua.district", ReportFieldType.STRING),
-                new ReportDimension("customer", "Khách hàng", "u.email", ReportFieldType.STRING),
+                new ReportDimension("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
+                new ReportDimension("audience", "Loại khách",
+                        OrderCustomerExpressions.audienceSql("o"), ReportFieldType.STRING),
                 new ReportDimension("shippingCity", "Thành phố giao (text tự do)",
                         "o.shipping_address", ReportFieldType.STRING));
     }
@@ -118,9 +118,11 @@ public class SalesReportDataset implements ReportDataset {
                         "COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'CANCELLED'), 0)"),
                 ReportMetric.count("units", "Số lượng bán", "COALESCE(SUM(it.units), 0)"),
                 ReportMetric.count("itemLines", "Số dòng sản phẩm", "COALESCE(SUM(it.item_lines), 0)"),
-                ReportMetric.count("customers", "Số khách mua", "COUNT(DISTINCT o.user_id)"),
+                ReportMetric.count("customers", "Số khách mua",
+                        "COUNT(DISTINCT " + OrderCustomerExpressions.customerKeySql("o") + ")"),
                 ReportMetric.count("newCustomers", "Khách mua lần đầu trong kỳ",
-                        "COUNT(DISTINCT o.user_id) FILTER (WHERE lo.first_order_at >= :reportFrom "
+                        "COUNT(DISTINCT " + OrderCustomerExpressions.customerKeySql("o")
+                                + ") FILTER (WHERE lo.first_order_at >= :reportFrom "
                                 + "AND lo.first_order_at < :reportTo)"),
                 ReportMetric.decimal("aov", "Giá trị đơn trung bình",
                         "ROUND(COALESCE(SUM(o.total_amount) / NULLIF(COUNT(*), 0), 0), 2)"),
@@ -148,7 +150,8 @@ public class SalesReportDataset implements ReportDataset {
                         ReportFieldType.STRING),
                 ReportFilterField.filterOnly("district", "Quận/Huyện của khách", "ua.district",
                         ReportFieldType.STRING),
-                ReportFilterField.filterOnly("customer", "Khách hàng", "u.email", ReportFieldType.STRING),
+                ReportFilterField.filterOnly("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
                 ReportFilterField.filterOnly("totalAmount", "Tổng thanh toán", "o.total_amount",
                         ReportFieldType.NUMBER),
                 ReportFilterField.filterOnly("subtotal", "Tiền hàng", "o.subtotal", ReportFieldType.NUMBER),

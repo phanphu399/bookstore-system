@@ -26,10 +26,7 @@ public class VoucherReportDataset implements ReportDataset {
             order_vouchers ov
             JOIN orders o ON o.id = ov.order_id
             LEFT JOIN vouchers v ON v.id = ov.voucher_id
-            LEFT JOIN (
-                SELECT user_id, MIN(created_at) AS first_order_at
-                FROM orders GROUP BY user_id
-            ) lo ON lo.user_id = o.user_id
+            """ + OrderCustomerExpressions.firstOrderJoinSql("o", false) + """
             LEFT JOIN users u ON u.id = o.user_id
             LEFT JOIN user_addresses ua ON ua.user_id = o.user_id AND ua.is_default
             """;
@@ -79,7 +76,10 @@ public class VoucherReportDataset implements ReportDataset {
                 new ReportDimension("paymentMethod", "Phương thức thanh toán",
                         "o.payment_method::text", ReportFieldType.STRING),
                 new ReportDimension("province", "Tỉnh/Thành của khách", "ua.province", ReportFieldType.STRING),
-                new ReportDimension("customer", "Khách hàng", "u.email", ReportFieldType.STRING),
+                new ReportDimension("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
+                new ReportDimension("audience", "Loại khách",
+                        OrderCustomerExpressions.audienceSql("o"), ReportFieldType.STRING),
                 new ReportDimension("voucherActive", "Mã đang bật", "v.active", ReportFieldType.BOOLEAN));
     }
 
@@ -100,12 +100,14 @@ public class VoucherReportDataset implements ReportDataset {
                         "ROUND(COALESCE(SUM(o.total_amount) / NULLIF(COUNT(DISTINCT ov.order_id), 0), 0), 2)"),
                 ReportMetric.decimal("discountRate", "Tỉ lệ giảm trên tiền hàng (%)",
                         "ROUND(COALESCE(SUM(ov.discount_amount) / NULLIF(SUM(ov.order_subtotal), 0), 0) * 100, 2)"),
-                ReportMetric.count("customers", "Số khách dùng mã", "COUNT(DISTINCT o.user_id)"),
+                ReportMetric.count("customers", "Số khách dùng mã",
+                        "COUNT(DISTINCT " + OrderCustomerExpressions.customerKeySql("o") + ")"),
                 // Phải so với đơn ĐẦU TIÊN cả đời của khách, không phải o.created_at:
                 // cột thời gian của dataset đã bị ReportService ghim vào kỳ báo cáo sẵn,
                 // filter thêm lần nữa là mệnh đề luôn đúng nên newCustomers bằng customers.
                 ReportMetric.count("newCustomers", "Khách dùng mã lần đầu trong kỳ",
-                        "COUNT(DISTINCT o.user_id) FILTER (WHERE lo.first_order_at >= :reportFrom "
+                        "COUNT(DISTINCT " + OrderCustomerExpressions.customerKeySql("o")
+                                + ") FILTER (WHERE lo.first_order_at >= :reportFrom "
                                 + "AND lo.first_order_at < :reportTo)"));
     }
 
@@ -119,7 +121,8 @@ public class VoucherReportDataset implements ReportDataset {
                 ReportFilterField.filterOnly("effect", "Hiệu lực", "ov.effect::text", ReportFieldType.STRING),
                 ReportFilterField.filterOnly("orderStatus", "Trạng thái đơn", "o.status::text",
                         ReportFieldType.STRING),
-                ReportFilterField.filterOnly("customer", "Khách hàng", "u.email", ReportFieldType.STRING),
+                ReportFilterField.filterOnly("customer", "Khách hàng",
+                        OrderCustomerExpressions.customerLabelSql("o", "u"), ReportFieldType.STRING),
                 ReportFilterField.filterOnly("province", "Tỉnh/Thành của khách", "ua.province",
                         ReportFieldType.STRING),
                 ReportFilterField.filterOnly("discountAmount", "Tiền giảm của lần dùng",

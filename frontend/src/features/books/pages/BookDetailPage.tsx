@@ -505,45 +505,11 @@ export function BookDetailPage() {
             {isFavorite(detail.id) ? 'Đã lưu vào yêu thích' : 'Lưu vào danh sách yêu thích'}
           </Button>
 
-          {/* AI Key Takeaways (Tóm tắt nhanh 3 phút) */}
-          {(detail.aiMetadata?.purposes?.length > 0 || detail.aiMetadata?.topics?.length > 0) && (
-            <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/5 via-background to-indigo-500/5 p-4 sm:p-5 space-y-3 shadow-xs">
-              <div className="flex items-center justify-between border-b border-primary/10 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Sparkles className="h-4 w-4 animate-pulse" />
-                  </div>
-                  <h3 className="text-xs sm:text-sm font-extrabold text-foreground">
-                    AI Key Takeaways • Tóm tắt nhanh 3 phút
-                  </h3>
-                </div>
-                <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                  Độc quyền
-                </span>
-              </div>
-
-              <div className="space-y-2 text-xs text-muted-foreground leading-relaxed">
-                {detail.aiMetadata?.purposes?.slice(0, 3).map((purpose, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="text-foreground font-medium">{purpose}</span>
-                  </div>
-                ))}
-                {detail.aiMetadata?.targetReaders?.length > 0 && (
-                  <div className="pt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground border-t border-border/50">
-                    <span className="font-semibold text-foreground">Dành cho:</span>
-                    <span>{detail.aiMetadata.targetReaders.join(', ')}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* AI Metadata Tags */}
+          {/* Chủ đề sách */}
           {aiTags.length > 0 && (
             <div className="space-y-2 pt-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-primary" /> Chủ đề & Thẻ học tập AI:
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Chủ đề:
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {aiTags.map((tag, idx) => (

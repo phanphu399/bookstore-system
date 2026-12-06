@@ -198,6 +198,24 @@ export interface PublicVoucherResponse {
   daysLeft: number
 }
 
+/** Mã giảm giá cho phép khách nhận vào ví (mục săn mã). */
+export interface ClaimableVoucherResponse {
+  id: string
+  code: string
+  type: VoucherType
+  value: number
+  minOrder: number
+  maxDiscount: number | null
+  valueLabel: string
+  tiers: Array<{ minOrder: number; discount: number }> | null
+  startsAt: string
+  expiresAt: string
+  daysLeft: number
+  firstOrderOnly: boolean
+  claimed: boolean
+  walletStatus: UserVoucherStatus | null
+}
+
 /** Một lượt mã trong ví khách hàng. */
 export interface UserVoucherResponse {
   id: string

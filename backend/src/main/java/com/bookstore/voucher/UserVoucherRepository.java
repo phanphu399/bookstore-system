@@ -15,12 +15,17 @@ import java.util.UUID;
 /** Ví mã giảm giá của khách hàng (V49). */
 public interface UserVoucherRepository extends JpaRepository<UserVoucher, UUID> {
 
+    /** Đọc thông tin lượt nhận trong ví (dùng cho validate / gợi ý read-only). */
+    Optional<UserVoucher> findByUserIdAndVoucherId(UUID userId, UUID voucherId);
+
     /**
      * Khoá lượt nhận mã để chống nhận trùng khi bấm nút "nhận" hai lần liên tiếp —
      * ràng buộc unique (user_id, voucher_id) ở DB vẫn là lưới an toàn cuối.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<UserVoucher> findByUserIdAndVoucherId(UUID userId, UUID voucherId);
+    @Query("select uv from UserVoucher uv where uv.userId = :userId and uv.voucherId = :voucherId")
+    Optional<UserVoucher> findByUserIdAndVoucherIdForUpdate(@Param("userId") UUID userId,
+                                                            @Param("voucherId") UUID voucherId);
 
     Optional<UserVoucher> findByIdAndUserId(UUID id, UUID userId);
 

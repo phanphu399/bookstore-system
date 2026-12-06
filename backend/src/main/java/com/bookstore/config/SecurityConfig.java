@@ -121,7 +121,7 @@ public class SecurityConfig {
                                 "/api/public/**", "/api/site-settings").permitAll()
                         // Tìm kiếm ngữ nghĩa sách: public như đọc catalog
                         .requestMatchers(HttpMethod.POST, "/api/books/search/semantic").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/vouchers/featured").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/vouchers/featured", "/api/vouchers/claimable").permitAll()
                         // Kiểm tra mã khi khách vãng lai đặt hàng (không cần tài khoản)
                         .requestMatchers(HttpMethod.POST, "/api/vouchers/validate").permitAll()
                         // Cấu hình vận chuyển: public để checkout dự báo phí ship trước khi đặt hàng

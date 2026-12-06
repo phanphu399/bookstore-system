@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Plus, Search, Trash2, X } from 'lucide-react'
+import { Plus, Search, Trash2, X } from 'lucide-react'
 import { errorMessage } from '@/api/client.ts'
 import { authorsApi, categoriesApi } from '@/api/catalog.ts'
 import { booksApi } from '@/api/books.ts'
@@ -602,22 +602,7 @@ export function VoucherFormDialog({ open, editing, onClose }: VoucherFormDialogP
               checked={form.claimable}
               onChange={(checked) => setField('claimable', checked)}
               label="Cho phép nhận vào ví"
-              hint="Khách tự nhận mã, hạn dùng theo ví"
-            />
-            <Checkbox
-              id="voucher-stackable"
-              checked={form.stackable}
-              disabled={form.exclusive}
-              onChange={(checked) => setField('stackable', checked)}
-              label="Cộng dồn với mã khác"
-              hint="Cho phép khách dùng cùng mã khác"
-            />
-            <Checkbox
-              id="voucher-exclusive"
-              checked={form.exclusive}
-              onChange={(checked) => setField('exclusive', checked)}
-              label="Độc quyền"
-              hint="Không dùng cùng mã khác — tự bỏ cờ cộng dồn"
+              hint="Khách tự nhận mã ở trang Ví mã, hạn dùng theo ví"
             />
             <Checkbox
               id="voucher-active"
@@ -637,11 +622,6 @@ export function VoucherFormDialog({ open, editing, onClose }: VoucherFormDialogP
               className="h-10 rounded-xl"
             />
           </Field>
-          {form.exclusive && form.stackable && (
-            <p className="flex items-center gap-1.5 text-xs text-amber-600">
-              <AlertTriangle className="h-3.5 w-3.5" /> Đang bật cả độc quyền và cộng dồn — hệ thống sẽ bỏ cộng dồn.
-            </p>
-          )}
         </Section>
 
         <div className="flex justify-end gap-2 border-t pt-3">

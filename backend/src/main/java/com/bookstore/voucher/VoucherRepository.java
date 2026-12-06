@@ -66,6 +66,7 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID>,
     @Query("""
             select v from Voucher v
             where v.active = true
+              and v.claimable = false
               and v.startsAt <= :now
               and v.expiresAt > :now
               and (v.usageLimit is null or v.usedCount < v.usageLimit)
@@ -73,6 +74,21 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID>,
             order by v.priority desc, v.value desc
             """)
     List<Voucher> findCandidatesForUser(@Param("now") Instant now);
+
+    /**
+     * Mã cho phép khách tự nhận vào ví ({@code claimable = true}) đang mở chiến dịch.
+     */
+    @Query("""
+            select v from Voucher v
+            where v.claimable = true
+              and v.active = true
+              and v.startsAt <= :now
+              and v.expiresAt > :now
+              and (v.usageLimit is null or v.usedCount < v.usageLimit)
+              and (v.budgetAmount is null or v.spentAmount < v.budgetAmount)
+            order by v.priority desc, v.expiresAt asc
+            """)
+    List<Voucher> findAllClaimableActive(@Param("now") Instant now);
 
     /**
      * Mã còn hiệu lực mà khách đã nhận vào ví (claimable) — dùng cho auto-best.

@@ -235,7 +235,7 @@ export function MyVouchersPage() {
                 className={cn(
                   'cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
                   tab === item.key
-                    ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
+                    ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                 )}
               >
@@ -359,7 +359,7 @@ function ClaimableTicket({
             size="sm"
             loading={claiming}
             onClick={onClaim}
-            className="h-7 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+            className="h-7 rounded-lg px-2.5 text-[11px] font-semibold"
           >
             Nhận vào ví
           </Button>
@@ -455,7 +455,7 @@ function WalletTicket({
               <Link to="/cart">
                 <Button
                   size="sm"
-                  className="rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                  className="rounded-lg px-3.5 text-xs font-semibold"
                 >
                   Dùng ngay
                 </Button>

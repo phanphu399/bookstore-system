@@ -28,8 +28,7 @@ const TAB_META: { key: WalletTab; label: string }[] = [
   { key: 'EXPIRED', label: 'Hết hạn' },
 ]
 
-const STATUS_BADGE: Record<UserVoucherStatus, { label: string; variant: 'success' | 'info' | 'destructive' }> = {
-  AVAILABLE: { label: 'Sẵn sàng dùng', variant: 'success' },
+const STATUS_BADGE: Partial<Record<UserVoucherStatus, { label: string; variant: 'info' | 'destructive' }>> = {
   USED: { label: 'Đã dùng', variant: 'info' },
   EXPIRED: { label: 'Hết hạn', variant: 'destructive' },
 }
@@ -428,7 +427,7 @@ function WalletTicket({
             <span className="font-mono text-sm font-bold tracking-wide text-foreground">
               {voucher.code}
             </span>
-            <Badge variant={badge.variant}>{badge.label}</Badge>
+            {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
           </div>
 
           <p className="text-xs font-medium text-foreground/90">{voucher.valueLabel}</p>

@@ -26,6 +26,7 @@ export const queryKeys = {
   shippingSettings: ['shipping', 'settings'] as const,
   /** Voucher ghim toÃ n site (flash sale + badge -X% trÃªn card). */
   featuredVouchers: ['vouchers', 'featured'] as const,
+  claimableVouchers: ['vouchers', 'claimable'] as const,
   myVoucherWallet: ['vouchers', 'my', 'wallet'] as const,
   myVoucherCount: ['vouchers', 'my', 'wallet', 'count'] as const,
   /** Gá»£i Ã½ mÃ£ á»Ÿ checkout â€” khoÃ¡ theo tá»•ng Ä‘Æ¡n vÃ  phÃ­ ship vÃ¬ giÃ¡ trá»‹ giáº£m phá»¥ thuá»™c hai tham sá»‘ nÃ y. */

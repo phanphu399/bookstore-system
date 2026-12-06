@@ -133,7 +133,7 @@ public class VoucherService {
                 voucherRepository.findCandidatesForUser(now));
         candidates.addAll(voucherRepository.findClaimedCandidates(userId, UserVoucherStatus.AVAILABLE, now));
         return candidates.stream()
-                .map(v -> evaluate(v, v.getCode(), customer, orderAmount, shippingFee, lines, true))
+                .map(v -> evaluate(v, v.getCode(), customer, orderAmount, shippingFee, lines, false))
                 .toList();
     }
 

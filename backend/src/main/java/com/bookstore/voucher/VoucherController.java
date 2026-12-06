@@ -1,6 +1,7 @@
 package com.bookstore.voucher;
 
 import com.bookstore.common.security.CurrentUser;
+import com.bookstore.voucher.dto.ClaimableVoucherResponse;
 import com.bookstore.voucher.dto.PublicVoucherResponse;
 import com.bookstore.voucher.dto.UserVoucherResponse;
 import com.bookstore.voucher.dto.VoucherValidateRequest;
@@ -106,6 +107,12 @@ public class VoucherController {
     @GetMapping("/featured")
     public List<PublicVoucherResponse> featured() {
         return walletService.featuredPublic();
+    }
+
+    @Operation(summary = "Danh sách mã giảm giá cho phép khách tự nhận vào ví")
+    @GetMapping("/claimable")
+    public List<ClaimableVoucherResponse> claimable() {
+        return walletService.claimablePublic(CurrentUser.idOrNull());
     }
 
     /** Số mã đang dùng được. */

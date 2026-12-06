@@ -4,6 +4,7 @@ import type { PageResponse } from '@/types/api.ts'
 import type {
   BulkVoucherRequest,
   BulkVoucherResult,
+  ClaimableVoucherResponse,
   CloneVoucherRequest,
   PublicVoucherResponse,
   SegmentRequest,
@@ -87,6 +88,12 @@ export const vouchersApi = {
   /** Public — không cần auth, dùng cho FlashSaleSection trang chủ. */
   async getFeatured(): Promise<PublicVoucherResponse[]> {
     const { data } = await http.get<PublicVoucherResponse[]>('/vouchers/featured')
+    return data
+  },
+
+  /** Danh sách mã cho phép tự nhận vào ví. */
+  async claimable(): Promise<ClaimableVoucherResponse[]> {
+    const { data } = await http.get<ClaimableVoucherResponse[]>('/vouchers/claimable')
     return data
   },
 

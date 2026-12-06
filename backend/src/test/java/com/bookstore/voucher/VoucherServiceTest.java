@@ -668,4 +668,25 @@ class VoucherServiceTest {
         assertThat(result.message()).contains("không áp dụng");
         assertThat(result.discountAmount()).isEqualByComparingTo("0");
     }
+
+    @Test
+    @DisplayName("availableFor không báo hợp lệ cho mã claimable chưa có trong ví")
+    void availableForRejectsUnclaimedClaimableVoucher() {
+        UUID userId = UUID.randomUUID();
+        Voucher unclaimed = voucher(VoucherType.PERCENT, new BigDecimal("10"));
+        unclaimed.setId(UUID.randomUUID());
+        unclaimed.setClaimable(true);
+        stubNoUsageHistory();
+        when(voucherRepository.findCandidatesForUser(any())).thenReturn(List.of(unclaimed));
+        when(voucherRepository.findClaimedCandidates(eq(userId), eq(UserVoucherStatus.AVAILABLE), any()))
+                .thenReturn(List.of());
+        when(userVoucherRepository.findByUserIdAndVoucherId(userId, unclaimed.getId()))
+                .thenReturn(Optional.empty());
+
+        var suggestions = service.availableFor(userId, new BigDecimal("200000"), BigDecimal.ZERO, List.of());
+
+        assertThat(suggestions).hasSize(1);
+        assertThat(suggestions.get(0).valid()).isFalse();
+        assertThat(suggestions.get(0).message()).contains("ví");
+    }
 }

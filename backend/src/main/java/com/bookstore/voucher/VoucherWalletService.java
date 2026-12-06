@@ -3,6 +3,7 @@ package com.bookstore.voucher;
 import com.bookstore.common.exception.BadRequestException;
 import com.bookstore.common.exception.ConflictException;
 import com.bookstore.common.exception.NotFoundException;
+import com.bookstore.voucher.dto.ClaimableVoucherResponse;
 import com.bookstore.voucher.dto.PublicVoucherResponse;
 import com.bookstore.voucher.dto.UserVoucherResponse;
 import jakarta.persistence.LockModeType;
@@ -11,7 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Ví mã giảm giá của khách hàng (V49).
@@ -101,7 +104,7 @@ public class VoucherWalletService {
             throw new BadRequestException("Mã giảm giá đã hết hạn.");
         }
 
-        UserVoucher existing = walletRepository.findByUserIdAndVoucherId(userId, voucherId).orElse(null);
+        UserVoucher existing = walletRepository.findByUserIdAndVoucherIdForUpdate(userId, voucherId).orElse(null);
         if (existing != null) {
             if (existing.getStatus() == UserVoucherStatus.AVAILABLE && existing.isUsableAt(now)) {
                 throw new ConflictException("Bạn đã nhận mã giảm giá này rồi.");
@@ -119,6 +122,29 @@ public class VoucherWalletService {
         Instant now = Instant.now();
         return voucherRepository.findAllFeaturedActive(now).stream()
                 .map(voucher -> PublicVoucherResponse.of(voucher, now))
+                .toList();
+    }
+
+    /**
+     * Danh sách mã cho phép tự nhận vào ví đang mở chiến dịch; nếu người dùng đã đăng nhập
+     * thì gắn thêm trạng thái đã nhận trong ví của họ.
+     */
+    @Transactional(readOnly = true)
+    public List<ClaimableVoucherResponse> claimablePublic(UUID userId) {
+        Instant now = Instant.now();
+        List<Voucher> active = voucherRepository.findAllClaimableActive(now);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, UserVoucherStatus> walletByVoucherId = userId == null
+                ? Map.of()
+                : walletRepository.findWallet(userId).stream()
+                .collect(Collectors.toMap(
+                        UserVoucher::getVoucherId,
+                        UserVoucher::getStatus,
+                        (first, second) -> first));
+        return active.stream()
+                .map(voucher -> ClaimableVoucherResponse.of(voucher, now, walletByVoucherId.get(voucher.getId())))
                 .toList();
     }
 

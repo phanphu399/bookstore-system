@@ -137,6 +137,7 @@ public final class ApiOperations {
         // ---- Voucher ----
         op("GET", "/api/vouchers", "Xem danh sách voucher");
         op("GET", "/api/vouchers/featured", "Xem voucher nổi bật");
+        op("GET", "/api/vouchers/claimable", "Xem danh sách voucher có thể nhận");
         op("GET", "/api/vouchers/best", "Xem voucher tốt nhất cho đơn hàng");
         op("GET", "/api/vouchers/mine", "Xem voucher của tôi");
         op("GET", "/api/vouchers/wallet", "Xem ví voucher của tôi");

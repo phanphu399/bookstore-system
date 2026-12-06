@@ -40,7 +40,7 @@
   * `address`: Màn hình quản lý danh sách địa chỉ nhận hàng cá nhân, gán địa chỉ mặc định.
   * `cms`: Component Slider Banner động trang chủ, trang chi tiết tin tức, trang chính sách.
   * `notifications`: Khối chuông thông báo trên Header, dropdown danh sách thông báo.
-  * `vouchers` *(chuyển từ Thành viên 2)*: Trang Săn mã & Ví voucher cá nhân (`/vouchers`), badge số mã trên Header (`VoucherWalletBadge`) và khối gợi ý/áp dụng mã tại Checkout (`CheckoutVoucherPanel`).
+  * `vouchers`: Trang Săn mã & Ví voucher cá nhân (`/vouchers`), badge số mã trên Header (`VoucherWalletBadge`) và khối gợi ý/áp dụng mã tại Checkout (`CheckoutVoucherPanel`).
   * `admin`: Trang quản trị danh sách người dùng, quản trị banner truyền thông, quản trị mẫu email (`EmailTemplatesPage`), quản trị mã giảm giá/khuyến mãi (`VouchersAdminPage`) và bảng tra cứu Audit Log.
 * **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
   * **Kế hoạch & Cấu hình (`Kehoach.pdf`):** Soạn thảo Mục 1 (Cơ cấu tổ chức nhóm, phân công nhiệm vụ) và Mục 4 (Quản lý cấu hình phần mềm Git/GitHub, branching policy).

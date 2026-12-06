@@ -33,17 +33,19 @@
   * `user`, `address`: Quản lý hồ sơ cá nhân (Profile), đổi avatar, quản lý sổ địa chỉ giao hàng (`UserAddress`).
   * `admin` (quản trị tài khoản), `audit`: Danh sách tài khoản, khóa/mở user, phân quyền (`ROLE_ADMIN`, `ROLE_CUSTOMER`), ghi nhận nhật ký hệ thống (Audit Log), cấu hình bảo mật Security Headers.
   * `cms`, `banner`: Quản trị banner slider trang chủ, bài viết tin tức và các trang chính sách.
-  * `notification`: Hệ thống lưu trữ và đẩy thông báo cho người dùng, gửi email giao dịch tự động.
+  * `notification` *(Email & Thông báo — can thiệp sâu vào luồng nghiệp vụ đặt hàng)*: Hệ thống lưu trữ/đẩy thông báo in-app (`UserNotificationService`) và gửi email giao dịch qua `EmailService` / `EmailTemplateService` (cho phép admin tùy biến câu chữ trên web). Can thiệp trực tiếp vào luồng tạo đơn (`OrderService`) và xử lý/huỷ đơn (`OrderFulfillmentService`): dựng dữ liệu đơn hàng & mã chuyển khoản VietQR ngay trong transaction rồi xếp lịch gửi bất đồng bộ sau commit qua `AfterCommit` + `MailDispatcher` để tránh nghẽn connection pool DB, đồng thời kích hoạt thông báo in-app theo từng chuyển trạng thái đơn hàng.
+  * `voucher` *(chuyển từ Thành viên 2)*: Toàn bộ hệ thống mã giảm giá (`PERCENT`, `FIXED`, `FREE_SHIPPING`, `TIERED`, `BUY_X_GET_Y`), ví voucher cá nhân (`user_vouchers`, nhận/săn mã), phân khúc khách hàng, ghim mã nổi bật Flash Sale, phân hạng thành viên (Member levels), và tiêu thụ/hoàn trả voucher an toàn trong transaction đặt & huỷ đơn.
 * **Frontend (`frontend/src/features/`):**
   * `auth`: Màn hình Đăng nhập, Đăng ký, Quên mật khẩu, modal xác thực nhanh (Quick Auth Modal).
   * `address`: Màn hình quản lý danh sách địa chỉ nhận hàng cá nhân, gán địa chỉ mặc định.
   * `cms`: Component Slider Banner động trang chủ, trang chi tiết tin tức, trang chính sách.
   * `notifications`: Khối chuông thông báo trên Header, dropdown danh sách thông báo.
-  * `admin`: Trang quản trị danh sách người dùng, quản trị banner truyền thông và bảng tra cứu Audit Log.
+  * `vouchers` *(chuyển từ Thành viên 2)*: Trang Săn mã & Ví voucher cá nhân (`/vouchers`), badge số mã trên Header (`VoucherWalletBadge`) và khối gợi ý/áp dụng mã tại Checkout (`CheckoutVoucherPanel`).
+  * `admin`: Trang quản trị danh sách người dùng, quản trị banner truyền thông, quản trị mẫu email (`EmailTemplatesPage`), quản trị mã giảm giá/khuyến mãi (`VouchersAdminPage`) và bảng tra cứu Audit Log.
 * **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
   * **Kế hoạch & Cấu hình (`Kehoach.pdf`):** Soạn thảo Mục 1 (Cơ cấu tổ chức nhóm, phân công nhiệm vụ) và Mục 4 (Quản lý cấu hình phần mềm Git/GitHub, branching policy).
   * **Thiết kế Kiến trúc & Dữ liệu (`Mauthietke.doc` & `BaoCao.docx` - Chương 2):** Xây dựng sơ đồ kiến trúc hệ thống tổng thể (Architecture Diagram), sơ đồ lớp (Class Diagram) và mô hình dữ liệu quan hệ (ERD/MCD).
-  * **Đặc tả & Test Cases Module 1 (`MauDacta.doc` & `Cactruonghopkiemthu.doc`):** Đặc tả ca sử dụng (Use Cases) cho Auth, User, CMS; lập bảng test cases kiểm thử bảo mật, phân quyền và xác thực JWT.
+  * **Đặc tả & Test Cases Module 1 (`MauDacta.doc` & `Cactruonghopkiemthu.doc`):** Đặc tả ca sử dụng (Use Cases) cho Auth, User, CMS, Notification/Email (tích hợp luồng đơn hàng) và Voucher; lập bảng test cases kiểm thử bảo mật, phân quyền, xác thực JWT, luồng gửi mail/thông báo đơn hàng và áp/hoàn voucher.
 
 ---
 
@@ -52,15 +54,13 @@
   * `book`, `category`, `author`, `publisher`: Quản lý danh mục sách, thể loại, tác giả, nhà xuất bản; xử lý lọc đa tiêu chí (giá, thể loại, tác giả, tồn kho) và phân trang nâng cao.
   * `imports`: Tính năng import danh mục sách hàng loạt từ file Excel/CSV cho Quản trị viên.
   * `cart`: Quản lý giỏ hàng cho cả khách vãng lai (Guest) lẫn tài khoản đã đăng nhập; tự động gộp giỏ hàng khi đăng nhập.
-  * `order`: Luồng tạo đơn hàng giao dịch an toàn (ACID transaction), trừ tồn kho có kiểm soát tranh chấp (concurrency control) chống overselling, quản lý trạng thái đơn hàng.
-  * `voucher`: Hệ thống mã giảm giá, voucher freeship, phân hạng thành viên (Member levels).
+  * `order`: Luồng tạo đơn hàng giao dịch an toàn (ACID transaction), trừ tồn kho có kiểm soát tranh chấp (concurrency control) chống overselling, quản lý trạng thái đơn hàng (phối hợp gọi dịch vụ `Voucher` và `Notification/Email` của Thành viên 1 khi tạo, đổi trạng thái và huỷ đơn).
   * Tích hợp cổng thanh toán trực tuyến (VNPay, Sacombank QR, COD) và xử lý IPN callback tự động.
 * **Frontend (`frontend/src/features/`):**
   * `books`: Trang danh sách sản phẩm kèm thanh lọc thuộc tính nâng cao, trang chi tiết sách (`BookDetail`).
   * `cart`: Trang giỏ hàng tương tác realtime, cập nhật số lượng có debounce, mini-cart trên header.
   * `orders`: Trang thanh toán (Checkout), trang chi tiết đơn hàng, tra cứu tiến trình đơn và in hóa đơn (`OrderPrintDocuments`).
-  * `vouchers`: Trang ví voucher cá nhân, chức năng nhập/chọn mã giảm giá tại trang Checkout.
-  * `admin`: Trang quản lý kho sách (thêm/sửa, import Excel), quản lý đơn hàng (chuyển trạng thái giao vận) và quản lý chương trình khuyến mãi.
+  * `admin`: Trang quản lý kho sách (thêm/sửa, import Excel) và quản lý đơn hàng (chuyển trạng thái giao vận).
 * **Trách nhiệm Hồ sơ Tài liệu & Kiểm thử (theo biểu mẫu môn học):**
   * **Quản lý Rủi ro & Chuẩn chất lượng (`Kehoach.pdf`):** Soạn thảo Mục 2 (Quy định chất lượng, coding convention, format API) và Mục 3 (Bảng quản lý rủi ro nghiệp vụ giao dịch, thanh toán).
   * **Đặc tả Yêu cầu Nghiệp vụ (`MauDacta.doc` & `BaoCao.docx` - Chương 1):** Soạn thảo Mô tả bài toán, phân tích yêu cầu chức năng/phi chức năng sàn thương mại điện tử; viết Use Case Specifications cho luồng mua hàng và thanh toán.
@@ -93,9 +93,9 @@
 | Hồ sơ nộp GVHD | Hạn nộp theo kế hoạch | Thành viên 1 | Thành viên 2 | Thành viên 3 |
 | :--- | :--- | :--- | :--- | :--- |
 | **`Kehoach.pdf`** | Tuần 3 (Kế hoạch thực hiện) | Cơ cấu nhóm, Quản lý cấu hình Git | Quản lý chất lượng & Rủi ro | Kế hoạch kiểm thử & Hạ tầng |
-| **`MauDacta.doc`** | Tuần 4 (Phân tích yêu cầu) | Đặc tả Auth, User, CMS | Đặc tả Catalog, Cart, Order, Payment | Đặc tả AI Chatbot, Reviews, Thống kê |
+| **`MauDacta.doc`** | Tuần 4 (Phân tích yêu cầu) | Đặc tả Auth, User, CMS, Notification/Email, Voucher | Đặc tả Catalog, Cart, Order, Payment | Đặc tả AI Chatbot, Reviews, Thống kê |
 | **`Mauthietke.doc`** | Tuần 5 - 9 (Thiết kế hệ thống) | Sơ đồ Kiến trúc, Sơ đồ lớp, ERD/MCD | Thiết kế giao diện UI/UX (Mockups) | Thiết kế Pipeline AI RAG, Qdrant |
-| **`Cactruonghopkiemthu.doc`** | Tuần 10 (Kiểm thử phần mềm) | Test cases Xác thực, Phân quyền | Test cases Giỏ hàng, Đơn, Thanh toán | Test cases AI & Báo cáo tải k6 |
+| **`Cactruonghopkiemthu.doc`** | Tuần 10 (Kiểm thử phần mềm) | Test cases Auth, Phân quyền, Email/Notify đơn, Voucher | Test cases Giỏ hàng, Đơn, Thanh toán | Test cases AI & Báo cáo tải k6 |
 | **`BaoCao.docx`** | Tuần 12 (Quyển báo cáo hoàn chỉnh) | Chương 2 (Kiến trúc & Cơ sở dữ liệu) | Chương 1 (Mô tả bài toán & Ca sử dụng) | Tổng hợp, Chương 3 (Kiểm thử) & Kết luận |
 
 ---
@@ -111,9 +111,9 @@ GIAI ĐOẠN 1: TÍCH HỢP BACKEND & KIỂM THỬ API LIÊN THÔNG QUA POSTMAN
 └─────────────────────────────────┘
                  │
                  ▼
-┌────────────────────────────────────────────────────────┐
-│ PR #1: Backend Module 1 (Auth, User, CMS, Notification)│ ──> Cung cấp {{accessToken}}, {{userId}}
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ PR #1: Backend Module 1 (Auth, User, CMS, Notification, Voucher) │ ──> Cung cấp {{accessToken}}, {{userId}}, {{voucherCode}}
+└──────────────────────────────────────────────────────────────────┘
                  │
                  ▼
 ┌────────────────────────────────────────────────────────┐
@@ -128,9 +128,9 @@ GIAI ĐOẠN 1: TÍCH HỢP BACKEND & KIỂM THỬ API LIÊN THÔNG QUA POSTMAN
                  ▼ (Toàn bộ API đã kiểm thử thông suốt)
 
 GIAI ĐOẠN 2: TÍCH HỢP FRONTEND & GHÉP NỐI GIAO DIỆN
-┌────────────────────────────────────────────────────────┐
-│ PR #4: Frontend Module 1 (Auth, Address, CMS, Admin)   │
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ PR #4: Frontend Module 1 (Auth, Address, CMS, Voucher, Admin)    │
+└──────────────────────────────────────────────────────────────────┘
                  │
                  ▼
 ┌────────────────────────────────────────────────────────┐
@@ -155,6 +155,8 @@ Mỗi thành viên khi hoàn thành Backend bắt buộc phải chạy kiểm th
 3. `GET /api/v1/users/me`: Gọi với Bearer Token $\rightarrow$ Trả về đúng thông tin user.
 4. `POST /api/v1/user-addresses`: Thêm địa chỉ nhận hàng $\rightarrow$ Lưu `{{addressId}}`.
 5. `GET /api/v1/admin/users`: Đăng nhập Admin, tra cứu danh sách người dùng $\rightarrow$ Mã `200 OK`.
+6. `POST /api/v1/admin/vouchers` & `POST /api/v1/vouchers/{id}/claim`: Tạo mã giảm giá, nhận mã vào ví và kiểm tra danh sách mã khả dụng.
+7. `POST /api/v1/admin/email-templates/{key}/preview`: Kiểm tra render mẫu email xác nhận/trạng thái đơn hàng.
 
 ### 🔹 Kịch bản kiểm thử của Thành viên 2 (kế thừa dữ liệu Module 1):
 1. `POST /api/v1/admin/books`: Đăng nhập Admin $\rightarrow$ Tạo sách mới $\rightarrow$ Lưu `{{bookId}}`.

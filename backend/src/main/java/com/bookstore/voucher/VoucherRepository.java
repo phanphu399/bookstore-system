@@ -38,12 +38,20 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID>,
     boolean existsByCode(String code);
 
     /**
-     * Lấy tất cả mã đang được ghim (is_featured=true), đã bắt đầu, còn active và
-     * chưa hết hạn — dùng cho FlashSaleSection trang chủ (public endpoint, không auth).
-     * Thiếu {@code startsAt <= now} thì mã đặt lịch tương lai vẫn hiện badge giảm giá.
+     * Lấy tất cả mã đang được ghim (is_featured=true), đã bắt đầu, còn active,
+     * chưa hết hạn, còn lượt dùng và còn ngân sách — dùng cho FlashSaleSection và
+     * hiển thị giá ưu đãi trên thẻ sách (public endpoint, không auth).
      */
-    @Query("select v from Voucher v where v.featured = true and v.active = true "
-            + "and v.startsAt <= :now and v.expiresAt > :now order by v.startsAt asc")
+    @Query("""
+            select v from Voucher v
+            where v.featured = true
+              and v.active = true
+              and v.startsAt <= :now
+              and v.expiresAt > :now
+              and (v.usageLimit is null or v.usedCount < v.usageLimit)
+              and (v.budgetAmount is null or v.spentAmount < v.budgetAmount)
+            order by v.startsAt asc
+            """)
     List<Voucher> findAllFeaturedActive(@Param("now") Instant now);
 
     /**

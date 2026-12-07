@@ -102,4 +102,33 @@ class VoucherWalletServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("đã nhận");
     }
+
+    @Test
+    @DisplayName("featuredPublic trả về đầy đủ phạm vi, maxDiscount và cờ điều kiện")
+    void featuredPublicIncludesScopesAndConditions() {
+        Voucher voucher = claimableVoucher("FLASH50");
+        voucher.setValue(new BigDecimal("50"));
+        voucher.setMaxDiscount(new BigDecimal("30000"));
+        voucher.setFirstOrderOnly(true);
+        voucher.setFeatured(true);
+        voucher.setFeaturedLabel("Flash Sale 50%");
+
+        UUID categoryId = UUID.randomUUID();
+        VoucherScope scope = VoucherScope.ofCategory(voucher.getId(), categoryId);
+
+        when(voucherRepository.findAllFeaturedActive(any())).thenReturn(List.of(voucher));
+        when(scopeRepository.findByVoucherIdIn(List.of(voucher.getId()))).thenReturn(List.of(scope));
+
+        var result = walletService.featuredPublic();
+
+        assertThat(result).hasSize(1);
+        var item = result.get(0);
+        assertThat(item.code()).isEqualTo("FLASH50");
+        assertThat(item.maxDiscount()).isEqualByComparingTo("30000");
+        assertThat(item.claimable()).isTrue();
+        assertThat(item.firstOrderOnly()).isTrue();
+        assertThat(item.scopes()).hasSize(1);
+        assertThat(item.scopes().get(0).type()).isEqualTo("CATEGORY");
+        assertThat(item.scopes().get(0).targetId()).isEqualTo(categoryId);
+    }
 }

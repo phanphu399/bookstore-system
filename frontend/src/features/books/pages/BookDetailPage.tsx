@@ -27,6 +27,8 @@ import { useAuth } from '@/app/hooks/useAuth.ts'
 import { useToast } from '@/app/hooks/useToast.ts'
 import { useFavorites } from '@/features/favorites/hooks/useFavorites.ts'
 import { guestCartStore } from '@/features/cart/guest-cart.ts'
+import { calcFeaturedBookPricing } from '@/features/vouchers/featured-pricing.ts'
+import { useFeaturedVoucher } from '@/features/vouchers/hooks/useFeaturedSale.ts'
 import { Badge } from '@/features/shared/ui/Badge.tsx'
 import { Button } from '@/features/shared/ui/Button.tsx'
 import { ErrorState } from '@/features/shared/ui/ErrorState.tsx'
@@ -55,6 +57,7 @@ export function BookDetailPage() {
   const toast = useToast()
   const { isAuthenticated } = useAuth()
   const { isFavorite, toggle, isToggling } = useFavorites()
+  const featuredVoucher = useFeaturedVoucher()
   const [quantity, setQuantity] = useState(1)
   const [activeTab, setActiveTab] = useState<'desc' | 'specs' | 'reviews'>('desc')
   const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -161,6 +164,7 @@ export function BookDetailPage() {
     ...detail.aiMetadata.purposes,
     ...detail.aiMetadata.targetReaders,
   ]
+  const featuredPricing = calcFeaturedBookPricing(detail, featuredVoucher)
 
   return (
     <div className="space-y-12 pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:pb-8">
@@ -414,12 +418,33 @@ export function BookDetailPage() {
 
           {/* Pricing & Stock Card */}
           <div className="rounded-2xl border bg-card p-5 space-y-4 shadow-xs">
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-baseline justify-between gap-3">
               <div>
-                <span className="text-xs text-muted-foreground font-medium block">Giá bán chính thức</span>
-                <span className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
-                  {formatCurrency(detail.price)}
+                <span className="text-xs text-muted-foreground font-medium block">
+                  {featuredPricing ? 'Giá ưu đãi dự kiến' : 'Giá bán chính thức'}
                 </span>
+                {featuredPricing ? (
+                  <div className="space-y-1">
+                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                      <span className="text-3xl sm:text-4xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight">
+                        {formatCurrency(featuredPricing.salePrice)}
+                      </span>
+                      <span className="text-sm text-muted-foreground line-through">
+                        {formatCurrency(detail.price)}
+                      </span>
+                      <span className="rounded bg-rose-600 px-2 py-0.5 text-xs font-extrabold text-white">
+                        {featuredPricing.badgeLabel}
+                      </span>
+                    </div>
+                    {featuredPricing.conditionNote && (
+                      <p className="text-xs text-muted-foreground">{featuredPricing.conditionNote}</p>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+                    {formatCurrency(detail.price)}
+                  </span>
+                )}
               </div>
 
               <div>

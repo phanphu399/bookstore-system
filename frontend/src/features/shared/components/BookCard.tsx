@@ -8,7 +8,8 @@ import { queryKeys } from '@/lib/query-keys.ts'
 import { useAuth } from '@/app/hooks/useAuth.ts'
 import { useToast } from '@/app/hooks/useToast.ts'
 import { useFavorites } from '@/features/favorites/hooks/useFavorites.ts'
-import { useFeaturedSale } from '@/features/vouchers/hooks/useFeaturedSale.ts'
+import { calcFeaturedBookPricing } from '@/features/vouchers/featured-pricing.ts'
+import { useFeaturedVoucher } from '@/features/vouchers/hooks/useFeaturedSale.ts'
 import { guestCartStore } from '@/features/cart/guest-cart.ts'
 import { RatingStars } from '@/features/shared/ui/RatingStars.tsx'
 import { ImageWithFallback } from '@/features/shared/ui/ImageWithFallback.tsx'
@@ -57,19 +58,18 @@ export function BookCard({
   const favorited = isFavorite(book.id)
   const toggling = isToggling(book.id)
 
-  // Badge -X% toàn site từ voucher ghim (cùng nguồn Flash Sale) — chỉ hiện khi
-  // sách đạt đơn tối thiểu nên voucher thật sự tự áp được ở checkout.
-  const featuredSale = useFeaturedSale()
-  const globalSalePercent =
-    featuredSale && (featuredSale.minOrder <= 0 || book.price >= featuredSale.minOrder)
-      ? featuredSale.percent
-      : null
-  const effectiveSalePercent =
-    salePercent != null && salePercent > 0 ? salePercent : globalSalePercent
+  // Giá dự kiến & badge -X% toàn site từ voucher ghim — kiểm tra đủ phạm vi (scope),
+  // đơn tối thiểu (minOrder) và trần giảm tối đa (maxDiscount) để khớp với checkout.
+  const featuredVoucher = useFeaturedVoucher()
+  const featuredPricing = calcFeaturedBookPricing(book, featuredVoucher)
+  const manualPercent = salePercent != null && salePercent > 0 ? salePercent : null
+  const badgeLabel =
+    manualPercent != null ? `-${manualPercent}%` : (featuredPricing?.badgeLabel ?? null)
   const salePrice =
-    effectiveSalePercent != null
-      ? Math.floor((book.price * (100 - effectiveSalePercent)) / 100)
-      : null
+    manualPercent != null
+      ? Math.floor((book.price * (100 - manualPercent)) / 100)
+      : (featuredPricing?.salePrice ?? null)
+  const saleTooltip = manualPercent == null ? (featuredPricing?.conditionNote ?? undefined) : undefined
 
   const soldCount = getBookSoldCount(book)
 
@@ -170,9 +170,12 @@ export function BookCard({
 
           {/* Badge góc trên phải: % giảm giá trước, sau đó là "Bán chạy" */}
           <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none flex flex-col items-end gap-1">
-            {effectiveSalePercent != null ? (
-              <span className="inline-flex items-center rounded-sm bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs leading-none">
-                -{effectiveSalePercent}%
+            {badgeLabel != null ? (
+              <span
+                title={saleTooltip}
+                className="inline-flex items-center rounded-sm bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs leading-none"
+              >
+                {badgeLabel}
               </span>
             ) : soldCount >= 10 ? (
               <span className="rounded-sm bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground shadow-xs leading-none">

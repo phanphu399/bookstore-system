@@ -15,6 +15,8 @@ import { RatingStars } from '@/features/shared/ui/RatingStars.tsx'
 import { ImageWithFallback } from '@/features/shared/ui/ImageWithFallback.tsx'
 import { Skeleton } from '@/features/shared/ui/Skeleton.tsx'
 import { guestCartStore } from '@/features/cart/guest-cart.ts'
+import { calcFeaturedBookPricing } from '@/features/vouchers/featured-pricing.ts'
+import { useFeaturedVoucher } from '@/features/vouchers/hooks/useFeaturedSale.ts'
 import type { BookListResponse } from '@/types/catalog.ts'
 
 export function QuickViewModal({
@@ -64,6 +66,8 @@ export function QuickViewModal({
   }
 
   const info = data()
+  const featuredVoucher = useFeaturedVoucher()
+  const featuredPricing = calcFeaturedBookPricing(info, featuredVoucher)
   const isLoading = detail.isLoading
 
   return (
@@ -123,10 +127,29 @@ export function QuickViewModal({
               )}
             </div>
 
-            <div className="flex items-end justify-between">
-              <span className="text-2xl font-extrabold text-primary tracking-tight">
-                {formatCurrency(info.price)}
-              </span>
+            <div className="flex items-end justify-between gap-2">
+              {featuredPricing ? (
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight">
+                      {formatCurrency(featuredPricing.salePrice)}
+                    </span>
+                    <span className="text-xs text-muted-foreground line-through">
+                      {formatCurrency(info.price)}
+                    </span>
+                    <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {featuredPricing.badgeLabel}
+                    </span>
+                  </div>
+                  {featuredPricing.conditionNote && (
+                    <p className="text-[11px] text-muted-foreground">{featuredPricing.conditionNote}</p>
+                  )}
+                </div>
+              ) : (
+                <span className="text-2xl font-extrabold text-primary tracking-tight">
+                  {formatCurrency(info.price)}
+                </span>
+              )}
               {info.inStock ? (
                 <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                   Còn hàng

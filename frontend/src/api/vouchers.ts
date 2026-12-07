@@ -25,22 +25,49 @@ import type {
   VoucherWalletCount,
 } from '@/types/voucher.ts'
 
+export interface VoucherPreviewItem {
+  bookId: string
+  quantity: number
+}
+
+function buildPreviewParams(
+  base: Record<string, string | number | boolean | undefined>,
+  items?: VoucherPreviewItem[],
+): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(base)) {
+    if (value !== undefined && value !== '') {
+      params.append(key, String(value))
+    }
+  }
+  if (items && items.length > 0) {
+    for (const item of items) {
+      if (item.bookId && item.quantity > 0) {
+        params.append('item', `${item.bookId}:${item.quantity}`)
+      }
+    }
+  }
+  return params
+}
+
 export const vouchersApi = {
   // ---------------------------------------------------- Khách hàng
 
   /** Kiểm tra mã trước khi thanh toán (xem trước số tiền giảm, không tiêu thụ). */
-/** `phone` chỉ cần cho khách vãng lai — đếm lượt dùng theo SĐT (V60). */
+  /** `phone` chỉ cần cho khách vãng lai — đếm lượt dùng theo SĐT (V60). */
   async validate(
     code: string,
     orderAmount: number,
     shippingFee: number,
     phone?: string,
+    items?: VoucherPreviewItem[],
   ): Promise<VoucherValidationResponse> {
     const { data } = await http.post<VoucherValidationResponse>('/vouchers/validate', {
       code,
       orderAmount,
       shippingFee,
       phone: phone || undefined,
+      items: items && items.length > 0 ? items : undefined,
     })
     return data
   },
@@ -49,9 +76,13 @@ export const vouchersApi = {
    * Mã khách đang có và dùng được với đơn hiện tại, tốt nhất trở lên.
    * Đây là endpoint chính của màn checkout — thay vì bắt khách nhớ mã rồi nhập thử.
    */
-  async mine(orderAmount: number, shippingFee = 0): Promise<VoucherValidationResponse[]> {
+  async mine(
+    orderAmount: number,
+    shippingFee = 0,
+    items?: VoucherPreviewItem[],
+  ): Promise<VoucherValidationResponse[]> {
     const { data } = await http.get<VoucherValidationResponse[]>('/vouchers/mine', {
-      params: cleanParams({ orderAmount, shippingFee }),
+      params: buildPreviewParams({ orderAmount, shippingFee }, items),
     })
     return data
   },
@@ -61,9 +92,13 @@ export const vouchersApi = {
     orderAmount: number,
     shippingFee = 0,
     includeWallet = false,
+    items?: VoucherPreviewItem[],
   ): Promise<VoucherValidationResponse> {
     const { data } = await http.get<VoucherValidationResponse>('/vouchers/best', {
-      params: cleanParams({ orderAmount, shippingFee, includeWallet: includeWallet || undefined }),
+      params: buildPreviewParams(
+        { orderAmount, shippingFee, includeWallet: includeWallet || undefined },
+        items,
+      ),
     })
     return data
   },

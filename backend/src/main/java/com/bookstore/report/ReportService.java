@@ -314,6 +314,10 @@ public class ReportService {
         if (plan.sortMetric() != null && !plan.sortMetric().isBlank()) {
             return alias(plan.sortMetric()) + (plan.sortDesc() ? " DESC" : " ASC");
         }
+        if (plan.granularity() != ReportGranularity.NONE) {
+            return alias("bucket") + " DESC"
+                    + (dimensions.isEmpty() ? "" : ", " + alias(dimensions.get(0).key()) + " ASC");
+        }
         if (!dimensions.isEmpty()) {
             // Sắp theo chiều đầu tiên để nhóm cùng giá trị nằm cạnh nhau, đọc bảng dễ hơn.
             return alias(dimensions.get(0).key()) + " ASC";

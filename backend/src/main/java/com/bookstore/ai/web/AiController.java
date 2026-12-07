@@ -36,7 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * AI Book Advisor (docs/07 §7, docs/08). Advisor (search/stream/advisor) cho phép khách
+ * AI Book Advisor. Advisor (search/stream/advisor) cho phép khách
  * vãng lai dùng qua bong bóng chat (rate limit vẫn áp dụng — bucket riêng cho khách);
  * các endpoint hội thoại/feedback/RAG/đính kèm vẫn bắt buộc đăng nhập + {@code ai:use}.
  * LLM chỉ rank/giải thích trong candidates thật; backend kiểm chứng và hydrate từ PostgreSQL.

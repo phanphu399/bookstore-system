@@ -362,7 +362,7 @@ export function isRequestEqual(a: ReportQueryRequest | null, b: ReportQueryReque
     Boolean(a.compare) === Boolean(b.compare) &&
     (a.sortMetric ?? null) === (b.sortMetric ?? null) &&
     Boolean(a.sortDesc ?? true) === Boolean(b.sortDesc ?? true) &&
-    (a.limit ?? 200) === (b.limit ?? 200) &&
+    (a.limit ?? 2000) === (b.limit ?? 2000) &&
     JSON.stringify(a.dimensions) === JSON.stringify(b.dimensions) &&
     JSON.stringify(a.metrics) === JSON.stringify(b.metrics) &&
     JSON.stringify(a.filterGroups) === JSON.stringify(b.filterGroups)

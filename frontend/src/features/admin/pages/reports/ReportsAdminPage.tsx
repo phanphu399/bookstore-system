@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Printer, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { errorMessage } from '@/api/client.ts'
 import { downloadBlob } from '@/lib/csv.ts'
 import { formatDateTime } from '@/lib/format.ts'
@@ -13,17 +13,14 @@ import { PageHeader } from '@/features/shared/ui/PageHeader.tsx'
 import { PageSpinner } from '@/features/shared/ui/Spinner.tsx'
 import type { ReportQueryRequest, ReportResponse } from '@/types/report.ts'
 import { addDays, formatDateVi, todayInVietnam, validateDateRange } from './report-dates.ts'
-import { isRequestEqual, sanitizeRequestForDataset } from './report-metrics.ts'
+import { isRequestEqual } from './report-metrics.ts'
 import { defaultRequest, normaliseGroups } from './report-presets.ts'
-import { ReportBreakdownPanel } from './ReportBreakdownPanel.tsx'
 import { ReportBuilderPanel } from './ReportBuilderPanel.tsx'
 import { ReportCharts } from './ReportCharts.tsx'
 import { ReportControlBar } from './ReportControlBar.tsx'
 import { ReportDailyRevenueChart } from './ReportDailyRevenueChart.tsx'
-import { ReportFilterEditor } from './ReportFilterEditor.tsx'
 import { ReportKpiStrip } from './ReportKpiStrip.tsx'
 import { ReportPieChart } from './ReportPieChart.tsx'
-import { ReportPresetBar } from './ReportPresetBar.tsx'
 import { ReportResultTable } from './ReportResultTable.tsx'
 import { ReportSkeletons } from './ReportSkeletons.tsx'
 import { useReportCatalog, useReportExport, useReportQuery } from './useReportQuery.ts'
@@ -165,23 +162,6 @@ export function ReportsAdminPage() {
     )
   }
 
-  const handleApplyPreset = (presetRequest: ReportQueryRequest) => {
-    const targetDataset =
-      datasets.find((item) => item.key === presetRequest.dataset) ?? draftDataset
-    if (!targetDataset) {
-      return
-    }
-    const clean = sanitizeRequestForDataset(
-      {
-        ...presetRequest,
-        filterGroups: normaliseGroups(presetRequest.filterGroups ?? []),
-      },
-      targetDataset,
-    )
-    setDraft(clean)
-    setApplied(clean)
-  }
-
   const handleExport = async (format: 'csv' | 'xlsx') => {
     if (!applied) {
       return
@@ -236,12 +216,9 @@ export function ReportsAdminPage() {
     )
   }
 
-  const activeFilterCount = normalisedDraft.filterGroups.reduce(
-    (sum, group) => sum + group.filters.length,
-    0,
-  )
-
   const responseData = report.data
+  const canExport = !report.isFetching && responseData !== undefined
+  const exporting = exportMutation.isPending ? (exportMutation.variables?.format ?? null) : null
   const responseMatchesApplied =
     responseData !== undefined &&
     applied !== null &&
@@ -262,8 +239,8 @@ export function ReportsAdminPage() {
         title="Báo cáo phân tích"
         description={appliedDataset.description ?? 'Theo dõi chỉ số kinh doanh và tùy biến chiều phân tích theo dữ liệu thực tế.'}
         actions={
-          <div className="flex flex-wrap items-center gap-2.5" data-print-hide="true">
-            <span className="text-xs text-muted-foreground" aria-live="polite">
+          <div className="flex flex-wrap items-center gap-2" data-print-hide="true">
+            <span className="text-xs text-muted-foreground mr-1" aria-live="polite">
               {report.isFetching
                 ? 'Đang cập nhật dữ liệu…'
                 : responseData?.generatedAt
@@ -281,6 +258,38 @@ export function ReportsAdminPage() {
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Làm mới
             </AdminButton>
+            <AdminButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canExport}
+              loading={exporting === 'csv'}
+              onClick={() => handleExport('csv')}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              CSV
+            </AdminButton>
+            <AdminButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canExport}
+              loading={exporting === 'xlsx'}
+              onClick={() => handleExport('xlsx')}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Excel
+            </AdminButton>
+            <AdminButton
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canExport}
+              onClick={() => window.print()}
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              In / PDF
+            </AdminButton>
           </div>
         }
       />
@@ -295,18 +304,6 @@ export function ReportsAdminPage() {
         onDatasetChange={handleDatasetChange}
         onChangeDraft={setDraft}
         onApply={handleApply}
-      />
-
-      {/* Thanh Preset & Xuất file gọn nhẹ */}
-      <ReportPresetBar
-        applied={applied}
-        dataset={appliedDataset}
-        onApplyPreset={handleApplyPreset}
-        onPrint={() => window.print()}
-        onExport={handleExport}
-        exporting={exportMutation.isPending ? (exportMutation.variables?.format ?? null) : null}
-        canExport={!report.isFetching && responseData !== undefined}
-        hasUnappliedChanges={hasUnappliedChanges}
       />
 
       {/* Cảnh báo nếu dữ liệu đang hiển thị khác cấu hình vừa yêu cầu hoặc refetch bị lỗi */}
@@ -353,7 +350,7 @@ export function ReportsAdminPage() {
                   <AdminButton type="button" variant="outline" size="sm" onClick={handleWidenTo90Days}>
                     Mở rộng 90 ngày gần nhất
                   </AdminButton>
-                  {(applied.filterGroups.length > 0 || activeFilterCount > 0) && (
+                  {applied.filterGroups.length > 0 && (
                     <AdminButton
                       type="button"
                       variant="ghost"
@@ -371,14 +368,12 @@ export function ReportsAdminPage() {
               {/* 3. KPI nổi bật */}
               <ReportKpiStrip data={responseData} />
 
-              {/* 4. Biểu đồ xu hướng, doanh thu theo ngày, cơ cấu tròn & Phân tích theo nhóm */}
+              {/* 4. Biểu đồ xu hướng, doanh thu theo ngày & cơ cấu tròn */}
               <ReportCharts data={responseData} />
 
               <ReportDailyRevenueChart dataset={appliedDataset} applied={applied} />
 
               <ReportPieChart dataset={appliedDataset} applied={applied} />
-
-              <ReportBreakdownPanel dataset={appliedDataset} applied={applied} />
 
               {/* 5. Bảng dữ liệu chi tiết */}
               {responseData.rows.length > 0 ? (
@@ -413,14 +408,9 @@ export function ReportsAdminPage() {
         >
           <div className="flex flex-wrap items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <span className="text-sm font-semibold text-foreground">
-              Cấu hình nâng cao (Độ mịn, Chiều, Chỉ số &amp; Bộ lọc)
-            </span>
+            <span className="text-sm font-semibold text-foreground">Cấu hình nâng cao</span>
             <Badge variant="secondary">{normalisedDraft.dimensions.length} chiều</Badge>
             <Badge variant="secondary">{normalisedDraft.metrics.length} chỉ số</Badge>
-            {activeFilterCount > 0 && (
-              <Badge variant="info">{activeFilterCount} điều kiện lọc</Badge>
-            )}
           </div>
           {advancedOpen ? (
             <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -442,29 +432,6 @@ export function ReportsAdminPage() {
                 normalisedDraft.metrics.length > 0
               }
             />
-
-            {draftDataset.filters.length > 0 && (
-              <div className="border-t border-border pt-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">Điều kiện lọc (AND / OR)</h3>
-                  {normalisedDraft.filterGroups.length > 0 && (
-                    <AdminButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDraft({ ...normalisedDraft, filterGroups: [] })}
-                    >
-                      Xoá tất cả lọc
-                    </AdminButton>
-                  )}
-                </div>
-                <ReportFilterEditor
-                  dataset={draftDataset}
-                  groups={normalisedDraft.filterGroups}
-                  onChange={(filterGroups) => setDraft({ ...normalisedDraft, filterGroups })}
-                />
-              </div>
-            )}
           </div>
         )}
       </section>

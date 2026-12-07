@@ -83,7 +83,8 @@ public class AdvisorLlmService {
      */
     public AdvisorOutcome advisor(String query, List<BookListResponse> candidates, int max,
                                   List<String> history, UserContext userContext, String attachmentText,
-                                  String policyContext, Consumer<String> messageDelta) {
+            String policyContext, Consumer<String> messageDelta) {
+                                    // 8 quyển sách ->json 
         String candidatesJson = serializeCandidates(candidates);
         String system = AiPromptTemplates.advisorSystem(max);
         String userProfile = userContext == null ? null : userContext.toProfileLine();

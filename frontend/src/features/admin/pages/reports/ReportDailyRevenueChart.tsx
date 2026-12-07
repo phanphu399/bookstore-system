@@ -5,6 +5,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ReferenceDot,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -13,6 +15,8 @@ import {
 import type { ReportDatasetCatalog, ReportOption, ReportQueryRequest } from '@/types/report.ts'
 import { Select } from '@/features/shared/ui/Select.tsx'
 import { Skeleton } from '@/features/shared/ui/Skeleton.tsx'
+import { CROSSHAIR_LINE_PROPS, resolveActiveIndex } from './report-crosshair.ts'
+import { CrosshairMarker } from './ReportCrosshairMarker.tsx'
 import { formatDateVi, formatBucketLabel } from './report-dates.ts'
 import { buildDailyRevenuePoints, peakDailyRevenue } from './report-daily.ts'
 import { formatCompactReportValue, formatReportValue } from './report-format.ts'
@@ -88,8 +92,11 @@ export function ReportDailyRevenueChart({ dataset, applied }: ReportDailyRevenue
     () => buildDailyRevenuePoints(daily.data?.series ?? [], activeMetric?.key ?? ''),
     [daily.data?.series, activeMetric?.key],
   )
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const peak = useMemo(() => peakDailyRevenue(points), [points])
   const peakIndex = peak ? points.indexOf(peak) : -1
+  const hoveredPoint = hoveredIndex !== null ? points[hoveredIndex] : undefined
+  const hoveredColor = hoveredIndex === peakIndex ? 'var(--chart-3)' : 'var(--chart-1)'
 
   if (!revenueMetric) {
     return null
@@ -147,7 +154,12 @@ export function ReportDailyRevenueChart({ dataset, applied }: ReportDailyRevenue
         <>
           <div role="img" aria-label={summary} className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
+              <BarChart
+                data={points}
+                margin={{ top: 8, right: 12, bottom: 0, left: 4 }}
+                onMouseMove={(state) => setHoveredIndex(resolveActiveIndex(state, points.length))}
+                onMouseLeave={() => setHoveredIndex(null)}
+              >
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis
                   dataKey="bucket"
@@ -163,7 +175,7 @@ export function ReportDailyRevenueChart({ dataset, applied }: ReportDailyRevenue
                   tickFormatter={(value: number) => formatCompactReportValue(value, metricFormat)}
                 />
                 <Tooltip
-                  cursor={{ fill: 'var(--muted)' }}
+                  cursor={{ fill: 'var(--muted)', fillOpacity: 0.35 }}
                   content={({ active, payload }) => {
                     const item = toTooltipItem(payload)
                     if (!active || !item?.payload?.bucket) {
@@ -181,6 +193,20 @@ export function ReportDailyRevenueChart({ dataset, applied }: ReportDailyRevenue
                     )
                   }}
                 />
+                {hoveredPoint && (
+                  <ReferenceLine
+                    x={hoveredPoint.bucket}
+                    stroke="var(--muted-foreground)"
+                    {...CROSSHAIR_LINE_PROPS}
+                  />
+                )}
+                {hoveredPoint && (
+                  <ReferenceLine
+                    y={hoveredPoint.value}
+                    stroke={hoveredColor}
+                    {...CROSSHAIR_LINE_PROPS}
+                  />
+                )}
                 <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
                   {points.map((point, index) => (
                     <Cell
@@ -191,6 +217,16 @@ export function ReportDailyRevenueChart({ dataset, applied }: ReportDailyRevenue
                     />
                   ))}
                 </Bar>
+                {hoveredPoint && (
+                  <ReferenceDot
+                    x={hoveredPoint.bucket}
+                    y={hoveredPoint.value}
+                    r={0}
+                    shape={(props) => (
+                      <CrosshairMarker cx={props.cx} cy={props.cy} color={hoveredColor} />
+                    )}
+                  />
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>

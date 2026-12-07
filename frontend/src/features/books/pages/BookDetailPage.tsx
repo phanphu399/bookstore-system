@@ -543,7 +543,7 @@ export function BookDetailPage() {
           {aiTags.length > 0 && (
             <div className="space-y-2 pt-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-primary" /> Chủ đề & Thẻ học tập AI:
+                <Sparkles className="h-3.5 w-3.5 text-primary" /> Chủ đề:
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {aiTags.map((tag, idx) => (

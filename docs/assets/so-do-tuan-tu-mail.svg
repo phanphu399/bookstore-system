@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1152" viewBox="0 0 1920 1152">
+<rect width="1920" height="1152" fill="white"/>
+<defs>
+  <marker id="arrow-solid" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+    <path d="M 0 0 L 12 5 L 0 10 z" fill="black"/>
+  </marker>
+  <marker id="arrow-open" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+    <path d="M 1 1 L 11 5 L 1 9" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+<line x1="192" y1="90" x2="192" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="448" y1="90" x2="448" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="704" y1="90" x2="704" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="960" y1="90" x2="960" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="1216" y1="90" x2="1216" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="1472" y1="90" x2="1472" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<line x1="1728" y1="90" x2="1728" y2="1062" stroke="black" stroke-width="1.6" stroke-dasharray="7,6"/>
+<rect x="185" y="128" width="14" height="148" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="953" y="142" width="14" height="68" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="441" y="258" width="14" height="188" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="697" y="374" width="14" height="648" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="953" y="490" width="14" height="526" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="1209" y="548" width="14" height="68" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="1465" y="664" width="14" height="346" fill="white" stroke="black" stroke-width="1.6"/>
+<rect x="1387" y="710" width="436" height="316" fill="none" stroke="black" stroke-width="1.8"/>
+<polygon points="1387,710 1451,710 1451,732 1439,740 1387,740" fill="white" stroke="black" stroke-width="1.6"/>
+<text x="1415" y="730" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="black">alt</text>
+<rect x="1461" y="716" width="175" height="22" fill="white"/>
+<text x="1465" y="732" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="black">[transport == "brevo"]</text>
+<line x1="1387" y1="867" x2="1823" y2="867" stroke="black" stroke-width="1.6" stroke-dasharray="8,5"/>
+<rect x="1401" y="873" width="175" height="22" fill="white"/>
+<text x="1405" y="889" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="black">[transport == "smtp"]</text>
+<line x1="199" y1="142" x2="953" y2="142" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="497.0" y="121" width="158" height="20" fill="white"/>
+<text x="576.0" y="135" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">1. prepare*(data)</text>
+<line x1="953" y1="200" x2="199" y2="200" stroke="black" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="501.0" y="179" width="150" height="20" fill="white"/>
+<text x="576.0" y="193" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">2. Runnable task</text>
+<line x1="199" y1="258" x2="441" y2="258" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="253.5" y="237" width="133" height="20" fill="white"/>
+<text x="320.0" y="251" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">3. run(action)</text>
+<polyline points="455,316 507,316 507,346 455,346" fill="none" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="513" y="320" width="142" height="20" fill="white"/>
+<text x="517" y="335" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">4. afterCommit()</text>
+<line x1="455" y1="374" x2="697" y2="374" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="497.0" y="353" width="158" height="20" fill="white"/>
+<text x="576.0" y="367" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">5. dispatch(task)</text>
+<line x1="697" y1="432" x2="455" y2="432" stroke="black" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="518.0" y="411" width="116" height="20" fill="white"/>
+<text x="576.0" y="425" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">6. enqueue()</text>
+<line x1="711" y1="490" x2="953" y2="490" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="698.0" y="469" width="268" height="20" fill="white"/>
+<text x="832.0" y="483" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">7. sendTemplate(key, to, vars)</text>
+<line x1="967" y1="548" x2="1209" y2="548" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="996.0" y="527" width="184" height="20" fill="white"/>
+<text x="1088.0" y="541" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">8. render(key, vars)</text>
+<line x1="1209" y1="606" x2="967" y2="606" stroke="black" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="1013.0" y="585" width="150" height="20" fill="white"/>
+<text x="1088.0" y="599" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">9. RenderedEmail</text>
+<line x1="967" y1="664" x2="1465" y2="664" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="1145.0" y="643" width="142" height="20" fill="white"/>
+<text x="1216.0" y="657" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">10. send(Email)</text>
+<line x1="1479" y1="774" x2="1721" y2="774" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="1491.5" y="753" width="217" height="20" fill="white"/>
+<text x="1600.0" y="767" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">11a. POST /v3/smtp/email</text>
+<line x1="1721" y1="832" x2="1479" y2="832" stroke="black" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="1521.0" y="811" width="158" height="20" fill="white"/>
+<text x="1600.0" y="825" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">12a. 200 / 201 OK</text>
+<line x1="1479" y1="931" x2="1721" y2="931" stroke="black" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+<rect x="1470.5" y="910" width="259" height="20" fill="white"/>
+<text x="1600.0" y="924" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">11b. JavaMailSender.send(msg)</text>
+<line x1="1721" y1="989" x2="1479" y2="989" stroke="black" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
+<rect x="1525.0" y="968" width="150" height="20" fill="white"/>
+<text x="1600.0" y="982" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="black">12b. SMTP 250 OK</text>
+<rect x="90" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="192" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">Service</text>
+<rect x="346" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="448" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">AfterCommit</text>
+<rect x="602" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="704" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">MailDispatcher</text>
+<rect x="858" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="960" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailService</text>
+<rect x="1114" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1216" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailTemplateService</text>
+<rect x="1370" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1472" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailSender</text>
+<rect x="1626" y="36" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1728" y="63.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">Brevo API / SMTP</text>
+<rect x="90" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="192" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">Service</text>
+<rect x="346" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="448" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">AfterCommit</text>
+<rect x="602" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="704" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">MailDispatcher</text>
+<rect x="858" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="960" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailService</text>
+<rect x="1114" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1216" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailTemplateService</text>
+<rect x="1370" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1472" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">EmailSender</text>
+<rect x="1626" y="1062" width="205" height="54" fill="white" stroke="black" stroke-width="2"/>
+<text x="1728" y="1089.0" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="black">Brevo API / SMTP</text>
+</svg>

@@ -33,10 +33,14 @@ public class VoucherController {
 
     private final VoucherService voucherService;
     private final VoucherWalletService walletService;
+    private final VoucherLineResolver lineResolver;
 
-    public VoucherController(VoucherService voucherService, VoucherWalletService walletService) {
+    public VoucherController(VoucherService voucherService,
+                             VoucherWalletService walletService,
+                             VoucherLineResolver lineResolver) {
         this.voucherService = voucherService;
         this.walletService = walletService;
+        this.lineResolver = lineResolver;
     }
 
     @Operation(summary = "Kiểm tra mã giảm giá (trả discount xem trước, không tiêu thụ)")
@@ -49,8 +53,10 @@ public class VoucherController {
         VoucherCustomer customer = CurrentUser.idOrNull() != null
                 ? VoucherCustomer.user(CurrentUser.idOrNull())
                 : VoucherCustomer.guest(request.phone());
+        List<VoucherLine> lines = lineResolver.resolve(request.items());
+        java.math.BigDecimal effectiveOrderAmount = resolveOrderAmount(lines, request.orderAmount());
         return voucherService.validate(customer, request.code().trim().toUpperCase(),
-                request.orderAmount(), shippingFee, List.of());
+                effectiveOrderAmount, shippingFee, lines);
     }
 
     /**
@@ -62,10 +68,12 @@ public class VoucherController {
     @Operation(summary = "Mã giảm giá khách hàng đang có, kèm lý do nếu không dùng được")
     @GetMapping("/mine")
     public List<VoucherValidationResponse> mine(@RequestParam(required = false) java.math.BigDecimal orderAmount,
-                                                @RequestParam(defaultValue = "0") java.math.BigDecimal shippingFee) {
+                                                @RequestParam(defaultValue = "0") java.math.BigDecimal shippingFee,
+                                                @RequestParam(required = false) List<String> item) {
+        List<VoucherLine> lines = lineResolver.resolveParams(item);
+        java.math.BigDecimal effectiveOrderAmount = resolveOrderAmount(lines, orderAmount);
         return voucherService.availableFor(CurrentUser.id(),
-                orderAmount == null ? java.math.BigDecimal.ZERO : orderAmount,
-                shippingFee, List.of());
+                effectiveOrderAmount, shippingFee, lines);
     }
 
     /** Mã giảm giá tốt nhất cho đơn hiện tại — dùng cho nút "áp mã tự động". */
@@ -73,10 +81,21 @@ public class VoucherController {
     @GetMapping("/best")
     public VoucherValidationResponse best(@RequestParam(required = false) java.math.BigDecimal orderAmount,
                                           @RequestParam(defaultValue = "0") java.math.BigDecimal shippingFee,
-                                          @RequestParam(defaultValue = "false") boolean includeWallet) {
+                                          @RequestParam(defaultValue = "false") boolean includeWallet,
+                                          @RequestParam(required = false) List<String> item) {
+        List<VoucherLine> lines = lineResolver.resolveParams(item);
+        java.math.BigDecimal effectiveOrderAmount = resolveOrderAmount(lines, orderAmount);
         return voucherService.bestAvailable(CurrentUser.id(),
-                orderAmount == null ? java.math.BigDecimal.ZERO : orderAmount,
-                shippingFee, List.of(), includeWallet);
+                effectiveOrderAmount, shippingFee, lines, includeWallet);
+    }
+
+    private static java.math.BigDecimal resolveOrderAmount(List<VoucherLine> lines,
+                                                           java.math.BigDecimal fallback) {
+        if (!lines.isEmpty()) {
+            return lines.stream().map(VoucherLine::subtotal)
+                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        }
+        return fallback == null ? java.math.BigDecimal.ZERO : fallback;
     }
 
     // ------------------------------------------------------ Ví voucher

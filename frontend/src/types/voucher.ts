@@ -181,6 +181,11 @@ export interface CloneVoucherRequest {
   code?: string
 }
 
+export interface VoucherScopeRef {
+  type: VoucherScopeType
+  targetId: string
+}
+
 /** Mã hiển thị công khai (flash sale trang chủ) — không lộ số liệu kinh doanh. */
 export interface PublicVoucherResponse {
   id: string
@@ -196,6 +201,9 @@ export interface PublicVoucherResponse {
   expiresAt: string
   featuredLabel: string | null
   daysLeft: number
+  claimable?: boolean
+  firstOrderOnly?: boolean
+  scopes?: VoucherScopeRef[]
 }
 
 /** Mã giảm giá cho phép khách nhận vào ví (mục săn mã). */

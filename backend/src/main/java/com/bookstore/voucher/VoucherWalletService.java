@@ -120,8 +120,19 @@ public class VoucherWalletService {
     @Transactional(readOnly = true)
     public List<PublicVoucherResponse> featuredPublic() {
         Instant now = Instant.now();
-        return voucherRepository.findAllFeaturedActive(now).stream()
-                .map(voucher -> PublicVoucherResponse.of(voucher, now))
+        List<Voucher> featured = voucherRepository.findAllFeaturedActive(now);
+        if (featured.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = featured.stream().map(Voucher::getId).toList();
+        Map<UUID, List<PublicVoucherResponse.ScopeRef>> scopesByVoucherId = scopeRepository
+                .findByVoucherIdIn(ids).stream()
+                .collect(Collectors.groupingBy(
+                        VoucherScope::getVoucherId,
+                        Collectors.mapping(PublicVoucherResponse.ScopeRef::from, Collectors.toList())));
+        return featured.stream()
+                .map(voucher -> PublicVoucherResponse.of(
+                        voucher, now, scopesByVoucherId.getOrDefault(voucher.getId(), List.of())))
                 .toList();
     }
 

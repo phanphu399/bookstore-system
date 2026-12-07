@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Sparkles, TicketPercent, X } from 'lucide-react'
 import { errorMessage } from '@/api/client.ts'
-import { vouchersApi } from '@/api/vouchers.ts'
+import { vouchersApi, type VoucherPreviewItem } from '@/api/vouchers.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
 import { formatCurrency } from '@/lib/format.ts'
 import { Button } from '@/features/shared/ui/Button.tsx'
@@ -16,6 +16,8 @@ export interface CheckoutVoucherPanelProps {
   subtotal: number
   /** Phí ship dự kiến — mã miễn phí ship phụ thuộc số này. */
   shippingFee: number
+  /** Danh sách sách trong đơn để server kiểm tra phạm vi (scope) và BUY_X_GET_Y. */
+  items?: VoucherPreviewItem[]
   applied: VoucherValidationResponse | null
   /** Panel đang hoạt động cho đơn này (áp dụng cho cả khách đã đăng nhập lẫn khách vãng lai). */
   enabled: boolean
@@ -74,6 +76,7 @@ function featuredVoucherHint(
 export function CheckoutVoucherPanel({
   subtotal,
   shippingFee,
+  items,
   applied,
   enabled,
   walletEnabled,
@@ -84,10 +87,11 @@ export function CheckoutVoucherPanel({
   const toast = useToast()
   const [code, setCode] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  const itemsKey = (items ?? []).map((item) => `${item.bookId}:${item.quantity}`).join('|')
 
   const available = useQuery({
-    queryKey: queryKeys.myVoucherSuggestions(subtotal, shippingFee),
-    queryFn: () => vouchersApi.mine(subtotal, shippingFee),
+    queryKey: queryKeys.myVoucherSuggestions(subtotal, shippingFee, itemsKey),
+    queryFn: () => vouchersApi.mine(subtotal, shippingFee, items),
     enabled: walletEnabled && enabled && subtotal > 0 && !applied,
   })
 
@@ -113,19 +117,19 @@ export function CheckoutVoucherPanel({
   const autoKeyRef = useRef<string | null>(null)
   const autoToastRef = useRef(false)
 
-  // Đổi tổng đơn / phí ship / SĐT → điều kiện auto-apply thay đổi, cho phép chạy lại
+  // Đổi tổng đơn / phí ship / SĐT / danh sách sách → điều kiện auto-apply thay đổi, cho phép chạy lại
   useEffect(() => {
     manualRef.current = false
-  }, [subtotal, shippingFee, phone])
+  }, [subtotal, shippingFee, phone, itemsKey])
 
-  // Giá trị giảm phụ thuộc tổng đơn: đổi giỏ phải tính lại, nếu không mã có thể vô hiệu hoặc
-  // không còn tối đa. Server vẫn kiểm tra lại lúc đặt hàng nên lỗi mạng ở đây không chặn thanh toán.
+  // Giá trị giảm phụ thuộc tổng đơn và danh sách sách: đổi giỏ phải tính lại, nếu không mã
+  // có thể vô hiệu hoặc sai phạm vi. Server vẫn kiểm tra lại lúc đặt hàng.
   const appliedCode = applied?.code ?? null
   useEffect(() => {
     if (!appliedCode || subtotal <= 0) return
     let cancelled = false
     void vouchersApi
-      .validate(appliedCode, subtotal, shippingFee, phone)
+      .validate(appliedCode, subtotal, shippingFee, phone, items)
       .then((result) => {
         if (cancelled) return
         if (result.valid) {
@@ -140,7 +144,8 @@ export function CheckoutVoucherPanel({
     return () => {
       cancelled = true
     }
-  }, [appliedCode, subtotal, shippingFee, enabled, phone])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedCode, subtotal, shippingFee, enabled, phone, itemsKey])
 
   const announceAuto = (result: VoucherValidationResponse) => {
     applyRef.current(result)
@@ -160,15 +165,15 @@ export function CheckoutVoucherPanel({
     // SĐT chỉ dùng cho khách và chỉ tính khi đủ độ dài (tránh validate theo từng phím gõ)
     const phoneKey = phone && phone.length >= 9 ? phone : ''
     const autoKey = walletEnabled
-      ? `${subtotal}|${shippingFee}`
-      : `${subtotal}|${shippingFee}|${phoneKey}`
+      ? `${subtotal}|${shippingFee}|${itemsKey}`
+      : `${subtotal}|${shippingFee}|${phoneKey}|${itemsKey}`
     if (autoKeyRef.current === autoKey) return
 
     if (walletEnabled) {
       autoKeyRef.current = autoKey
       let cancelled = false
       void vouchersApi
-        .best(subtotal, shippingFee, true)
+        .best(subtotal, shippingFee, true, items)
         .then((result) => {
           if (cancelled || !result.valid || !result.code) return
           announceAuto(result)
@@ -195,7 +200,7 @@ export function CheckoutVoucherPanel({
     autoKeyRef.current = autoKey
     let cancelled = false
     void vouchersApi
-      .validate(voucher.code, subtotal, shippingFee, phone)
+      .validate(voucher.code, subtotal, shippingFee, phone, items)
       .then((result) => {
         if (cancelled || !result.valid || !result.code) return
         announceAuto(result)
@@ -207,10 +212,10 @@ export function CheckoutVoucherPanel({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, walletEnabled, applied, subtotal, shippingFee, phone, featured.data, featured.isFetched])
+  }, [enabled, walletEnabled, applied, subtotal, shippingFee, phone, itemsKey, featured.data, featured.isFetched])
 
   const validate = useMutation({
-    mutationFn: (input: string) => vouchersApi.validate(input, subtotal, shippingFee, phone),
+    mutationFn: (input: string) => vouchersApi.validate(input, subtotal, shippingFee, phone, items),
     onSuccess: (result) => {
       if (!result.valid) {
         manualRef.current = true
@@ -231,7 +236,7 @@ export function CheckoutVoucherPanel({
   })
 
   const applyBest = useMutation({
-    mutationFn: () => vouchersApi.best(subtotal, shippingFee, true),
+    mutationFn: () => vouchersApi.best(subtotal, shippingFee, true, items),
     onSuccess: (result) => {
       if (!result.valid || !result.code) {
         setMessage(result.message || 'Chưa có mã nào dùng được cho đơn này.')
@@ -252,6 +257,13 @@ export function CheckoutVoucherPanel({
     validate.mutate(trimmed)
   }
 
+  const matchedFeatured =
+    applied && featured.data?.find((v) => v.code === applied.code)
+  const matchedMaxDiscount =
+    matchedFeatured?.maxDiscount != null && Number(matchedFeatured.maxDiscount) > 0
+      ? Number(matchedFeatured.maxDiscount)
+      : null
+
   if (applied) {
     return (
       <div className="space-y-2 border-t border-border/60 pt-3">
@@ -260,7 +272,12 @@ export function CheckoutVoucherPanel({
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
             <TicketPercent className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{applied.code}</span>
-            <span className="shrink-0 font-normal">— giảm {formatCurrency(applied.discountAmount)}</span>
+            <span className="shrink-0 font-normal">
+              — giảm {formatCurrency(applied.discountAmount)}
+              {matchedMaxDiscount != null && applied.discountAmount >= matchedMaxDiscount
+                ? ` (tối đa ${formatCurrency(matchedMaxDiscount)})`
+                : ''}
+            </span>
           </span>
           <button
             type="button"

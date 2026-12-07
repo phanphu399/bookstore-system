@@ -492,6 +492,15 @@ export function CheckoutPage() {
     return missing > 0 ? missing : null
   })()
 
+  const checkoutItems = isBuyNow
+    ? bookId
+      ? [{ bookId, quantity }]
+      : []
+    : (cart.data?.items ?? []).map((item) => ({
+        bookId: item.bookId,
+        quantity: item.quantity,
+      }))
+
   const discountAmount = Math.min(appliedVoucher?.discountAmount ?? 0, subtotal + shippingFee)
   const finalAmount = Math.max(subtotal + shippingFee - discountAmount, 0)
 
@@ -992,6 +1001,7 @@ export function CheckoutPage() {
           <CheckoutVoucherPanel
             subtotal={subtotal}
             shippingFee={shippingFee}
+            items={checkoutItems}
             applied={appliedVoucher}
             enabled={subtotal > 0}
             walletEnabled={Boolean(user)}

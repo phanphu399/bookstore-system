@@ -29,9 +29,9 @@ export const queryKeys = {
   claimableVouchers: ['vouchers', 'claimable'] as const,
   myVoucherWallet: ['vouchers', 'my', 'wallet'] as const,
   myVoucherCount: ['vouchers', 'my', 'wallet', 'count'] as const,
-  /** Gá»£i Ã½ mÃ£ á»Ÿ checkout â€” khoÃ¡ theo tá»•ng Ä‘Æ¡n vÃ  phÃ­ ship vÃ¬ giÃ¡ trá»‹ giáº£m phá»¥ thuá»™c hai tham sá»‘ nÃ y. */
-  myVoucherSuggestions: (subtotal: number, shippingFee: number) =>
-    ['vouchers', 'my', 'usable', subtotal, shippingFee] as const,
+  /** Gá»£i Ã½ mÃ£ á»Ÿ checkout â€” khoÃ¡ theo tá»•ng Ä‘Æ¡n, phÃ­ ship vÃ  danh sÃ¡ch sÃ¡ch. */
+  myVoucherSuggestions: (subtotal: number, shippingFee: number, itemsKey = '') =>
+    ['vouchers', 'my', 'usable', subtotal, shippingFee, itemsKey] as const,
   favorites: ['me', 'favorites'] as const,
   addresses: ['me', 'addresses'] as const,
   myOrders: (params: PageParams) => ['orders', 'me', params] as const,

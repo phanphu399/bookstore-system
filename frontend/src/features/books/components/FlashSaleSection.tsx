@@ -5,9 +5,9 @@ import { ArrowRight, Flame } from 'lucide-react'
 import { booksApi } from '@/api/books.ts'
 import type { BookBrowseQuery } from '@/types/catalog.ts'
 import type { FlashSaleCampaign, HomepageSection } from '@/types/cms.ts'
-import { vouchersApi } from '@/api/vouchers.ts'
+import { useFeaturedVoucher } from '@/features/vouchers/hooks/useFeaturedSale.ts'
 import { queryKeys } from '@/lib/query-keys.ts'
-import { parseServerDateTime } from '@/lib/format.ts'
+import { formatCurrency, parseServerDateTime } from '@/lib/format.ts'
 import { parseBrowseQuery } from '@/lib/cms.ts'
 import { BookCard } from '@/features/shared/components/BookCard.tsx'
 
@@ -84,15 +84,12 @@ export function FlashSaleSection({ section, campaign }: FlashSaleSectionProps) {
   })
   const books = page?.items ?? []
 
-  const { data: featuredVouchers = [] } = useQuery({
-    queryKey: queryKeys.featuredVouchers,
-    queryFn: () => vouchersApi.getFeatured(),
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  })
-
-  const voucher = featuredVouchers[0] ?? null
+  const voucher = useFeaturedVoucher()
   const salePercent = voucher?.type === 'PERCENT' ? Number(voucher.value) : null
+  const maxDiscount =
+    voucher?.maxDiscount != null && Number(voucher.maxDiscount) > 0
+      ? Number(voucher.maxDiscount)
+      : null
   const countdown = useCountdown(campaign?.endAt ?? null)
   const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -119,7 +116,9 @@ export function FlashSaleSection({ section, campaign }: FlashSaleSectionProps) {
               {voucher && (
                 <span className="ml-1.5 rounded bg-yellow-400 px-2 py-1 text-xs font-bold tracking-wide text-rose-700 shadow-sm sm:text-sm">
                   {salePercent != null && salePercent > 0
-                    ? `GIẢM TỚI ${salePercent}%`
+                    ? maxDiscount != null
+                      ? `GIẢM TỚI ${salePercent}% (TỐI ĐA ${formatCurrency(maxDiscount)})`
+                      : `GIẢM TỚI ${salePercent}%`
                     : (voucher.featuredLabel || voucher.valueLabel)?.toUpperCase()}
                 </span>
               )}
@@ -175,7 +174,6 @@ export function FlashSaleSection({ section, campaign }: FlashSaleSectionProps) {
               <BookCard
                 key={book.id}
                 book={book}
-                salePercent={salePercent}
                 className="w-[45%] shrink-0 snap-start sm:w-[31%] md:w-[23%] xl:w-[19%]"
               />
             ))}
